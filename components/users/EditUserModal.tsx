@@ -22,7 +22,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Loader2, Save, Phone, Calendar, FileSignature, Video, Briefcase, GitBranch } from 'lucide-react'
+import { Loader2, Save, Phone, Calendar, FileSignature, Video, Briefcase, GitBranch, Shuffle } from 'lucide-react'
 import { useUpdateUser } from '@/lib/hooks/useUsers'
 import { usePipelines } from '@/lib/hooks/usePipelines'
 import { toast } from '@/lib/hooks/use-toast'
@@ -46,6 +46,7 @@ export function EditUserModal({ user, isOpen, onClose }: EditUserModalProps) {
     emailSignature: '',
     isActive: true,
     pipelineAssignments: [] as string[],
+    inRecruiterPool: false,
   })
 
   const updateUser = useUpdateUser()
@@ -64,6 +65,7 @@ export function EditUserModal({ user, isOpen, onClose }: EditUserModalProps) {
         emailSignature: user.email_signature || '',
         isActive: user.is_active,
         pipelineAssignments: user.pipeline_assignments || [],
+        inRecruiterPool: user.in_recruiter_pool ?? false,
       })
     }
   }, [user])
@@ -112,6 +114,7 @@ export function EditUserModal({ user, isOpen, onClose }: EditUserModalProps) {
           email_signature: formData.emailSignature || undefined,
           is_active: formData.isActive,
           pipeline_assignments: formData.pipelineAssignments,
+          in_recruiter_pool: formData.inRecruiterPool,
         },
       })
 
@@ -290,6 +293,32 @@ export function EditUserModal({ user, isOpen, onClose }: EditUserModalProps) {
               </div>
             </div>
 
+            {/* Recruiter Pool */}
+            <div className="space-y-4">
+              <h3 className="text-sm font-semibold text-blue-900 dark:text-blue-300 uppercase border-b border-slate-200 dark:border-slate-700 pb-2 flex items-center gap-2">
+                <Shuffle className="h-4 w-4" />
+                Deal Assignment
+              </h3>
+
+              <div className="flex items-start justify-between gap-4 p-4 border rounded-lg bg-slate-50 dark:bg-slate-800/50">
+                <div>
+                  <Label htmlFor="inRecruiterPool-edit" className="cursor-pointer font-medium">
+                    Add to recruiter pool
+                  </Label>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    On: given new deals automatically from website forms and
+                    round-robin. Off: deals only reach them when someone assigns
+                    one by hand. Deals they already own stay with them.
+                  </p>
+                </div>
+                <Switch
+                  id="inRecruiterPool-edit"
+                  checked={formData.inRecruiterPool}
+                  onCheckedChange={(checked) => handleChange('inRecruiterPool', checked)}
+                />
+              </div>
+            </div>
+
             {/* Pipeline Assignment - Show for all users */}
             {pipelines.length > 0 && (
               <div className="space-y-4">
@@ -298,7 +327,8 @@ export function EditUserModal({ user, isOpen, onClose }: EditUserModalProps) {
                   Pipeline Assignment
                 </h3>
                 <p className="text-sm text-muted-foreground">
-                  Select pipelines this user is assigned to for round-robin deal distribution.
+                  Select pipelines this user is assigned to. Round-robin only uses
+                  them if the user is in the recruiter pool.
                 </p>
 
                 <div className="space-y-2 border rounded-lg p-3 bg-slate-50 dark:bg-slate-800/50">

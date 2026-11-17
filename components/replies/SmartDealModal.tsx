@@ -495,11 +495,12 @@ export function SmartDealModal({
           if (assignmentMode === 'manual' && manualAssigneeId) {
             assigneeId = manualAssigneeId
           } else {
-            // Round-robin assignment
+            // Round-robin across the recruiter pool members on this pipeline
             const { data: pipelineUsers } = await supabase
               .from('profiles')
               .select('id')
               .contains('pipeline_assignments', [pipelineIdForDeal])
+              .eq('in_recruiter_pool', true)
               .eq('is_active', true)
               .neq('email', 'superadmin@theinternationalfootballgroup.com')
 

@@ -21,7 +21,8 @@ import {
 } from '@/components/ui/select'
 import { Badge } from '@/components/ui/badge'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Loader2, Send, Briefcase, GitBranch, Copy, Check } from 'lucide-react'
+import { Switch } from '@/components/ui/switch'
+import { Loader2, Send, Briefcase, GitBranch, Copy, Check, Shuffle } from 'lucide-react'
 import { useInviteUser } from '@/lib/hooks/useUsers'
 import { usePipelines } from '@/lib/hooks/usePipelines'
 import { toast } from '@/lib/hooks/use-toast'
@@ -39,6 +40,9 @@ export function InviteUserModal({ isOpen, onClose }: InviteUserModalProps) {
     role: 'recruiter',
     title: '',
     pipelineIds: [] as string[],
+    // Off unless the admin turns it on: being added to the CRM must not, on
+    // its own, start handing someone leads.
+    inRecruiterPool: false,
   })
 
   // After a successful invite, the API returns an action link the admin can
@@ -62,6 +66,7 @@ export function InviteUserModal({ isOpen, onClose }: InviteUserModalProps) {
         role: 'recruiter',
         title: '',
         pipelineIds: [],
+        inRecruiterPool: false,
       })
       setInviteLink(null)
       setLinkCopied(false)
@@ -80,7 +85,7 @@ export function InviteUserModal({ isOpen, onClose }: InviteUserModalProps) {
     }
   }
 
-  const handleChange = (field: string, value: string | string[]) => {
+  const handleChange = (field: string, value: string | string[] | boolean) => {
     setFormData((prev) => ({ ...prev, [field]: value }))
   }
 
@@ -103,6 +108,7 @@ export function InviteUserModal({ isOpen, onClose }: InviteUserModalProps) {
         role: formData.role,
         title: formData.title || undefined,
         pipelineIds: formData.pipelineIds.length > 0 ? formData.pipelineIds : undefined,
+        inRecruiterPool: formData.inRecruiterPool,
       })
 
       const link = (result as { invite_link?: string | null })?.invite_link ?? null
@@ -275,6 +281,32 @@ export function InviteUserModal({ isOpen, onClose }: InviteUserModalProps) {
               </div>
             </div>
 
+            {/* Recruiter Pool */}
+            <div className="space-y-4">
+              <h3 className="text-sm font-semibold text-blue-900 dark:text-blue-300 uppercase border-b border-slate-200 dark:border-slate-700 pb-2 flex items-center gap-2">
+                <Shuffle className="h-4 w-4" />
+                Deal Assignment
+              </h3>
+
+              <div className="flex items-start justify-between gap-4 p-4 border rounded-lg bg-slate-50 dark:bg-slate-800/50">
+                <div>
+                  <Label htmlFor="inRecruiterPool-invite" className="cursor-pointer font-medium">
+                    Add to recruiter pool
+                  </Label>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    On: they are given new deals automatically from website forms and
+                    round-robin, starting once they accept the invite. Off: deals
+                    only reach them when someone assigns one by hand.
+                  </p>
+                </div>
+                <Switch
+                  id="inRecruiterPool-invite"
+                  checked={formData.inRecruiterPool}
+                  onCheckedChange={(checked) => handleChange('inRecruiterPool', checked)}
+                />
+              </div>
+            </div>
+
             {/* Pipeline Assignment */}
             {pipelines.length > 0 && (
               <div className="space-y-4">
@@ -283,7 +315,8 @@ export function InviteUserModal({ isOpen, onClose }: InviteUserModalProps) {
                   Pipeline Assignment
                 </h3>
                 <p className="text-sm text-muted-foreground">
-                  Select pipelines this user will be assigned to for round-robin deal distribution.
+                  Select pipelines this user will be assigned to. Round-robin only
+                  uses them if the user is in the recruiter pool.
                 </p>
 
                 <div className="space-y-2 max-h-40 overflow-y-auto border rounded-lg p-3 bg-slate-50 dark:bg-slate-800/50">

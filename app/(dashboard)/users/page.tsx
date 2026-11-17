@@ -145,6 +145,7 @@ export default function UsersPage() {
           role: invite.role,
           title: invite.title || undefined,
           pipelineIds: invite.pipeline_assignments,
+          inRecruiterPool: invite.in_recruiter_pool === true,
         })
       }
 

@@ -31,10 +31,11 @@ export async function POST() {
       .eq('email', user.email!)
       .eq('status', 'pending')
 
-    // Staff flow — find pending user_invites row, mark accepted, copy pipelines.
+    // Staff flow — find pending user_invites row, mark accepted, copy
+    // pipelines and the recruiter-pool choice.
     const { data: invite } = await admin
       .from('user_invites')
-      .select('id, pipeline_ids')
+      .select('id, pipeline_ids, in_recruiter_pool')
       .eq('email', user.email!)
       .eq('status', 'pending')
       .single()
@@ -49,10 +50,17 @@ export async function POST() {
       .update({ status: 'accepted' })
       .eq('id', invite.id)
 
+    const profileUpdates: { pipeline_assignments?: string[]; in_recruiter_pool?: boolean } = {}
     if (invite.pipeline_ids && invite.pipeline_ids.length > 0) {
+      profileUpdates.pipeline_assignments = invite.pipeline_ids
+    }
+    if (invite.in_recruiter_pool === true) {
+      profileUpdates.in_recruiter_pool = true
+    }
+    if (Object.keys(profileUpdates).length > 0) {
       await admin
         .from('profiles')
-        .update({ pipeline_assignments: invite.pipeline_ids })
+        .update(profileUpdates)
         .eq('id', user.id)
     }
 

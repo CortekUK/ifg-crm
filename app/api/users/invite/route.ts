@@ -120,7 +120,7 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json()
-    const { email: rawEmail, fullName, role, title, sport, phone, calendlyUrl, zoomUrl, pipelineIds } = body
+    const { email: rawEmail, fullName, role, title, sport, phone, calendlyUrl, zoomUrl, pipelineIds, inRecruiterPool } = body
 
     // Whatever arrives in `role` ends up on a real account, so it is checked
     // against the list rather than passed through. Anything unrecognised would
@@ -232,6 +232,10 @@ export async function POST(request: NextRequest) {
         calendly_url: calendlyUrl || null,
         zoom_url: zoomUrl || null,
         pipeline_ids: pipelineIds || null,
+        // Only an explicit yes puts someone in the rotation. Applied to the
+        // profile when they accept (app/api/auth/accept-invite), so nobody is
+        // handed leads before their account is set up.
+        in_recruiter_pool: inRecruiterPool === true,
         invited_by: user.id,
         status: 'pending',
       })

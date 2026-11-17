@@ -1904,6 +1904,7 @@ export type Database = {
           full_name: string | null
           id: string
           is_active: boolean
+          in_recruiter_pool: boolean
           phone: string | null
           pipeline_assignments: string[] | null
           role: string
@@ -1921,6 +1922,7 @@ export type Database = {
           full_name?: string | null
           id: string
           is_active?: boolean
+          in_recruiter_pool?: boolean
           phone?: string | null
           pipeline_assignments?: string[] | null
           role?: string
@@ -1938,6 +1940,7 @@ export type Database = {
           full_name?: string | null
           id?: string
           is_active?: boolean
+          in_recruiter_pool?: boolean
           phone?: string | null
           pipeline_assignments?: string[] | null
           role?: string
@@ -2267,6 +2270,7 @@ export type Database = {
           expires_at: string
           full_name: string
           id: string
+          in_recruiter_pool: boolean
           invited_by: string | null
           phone: string | null
           pipeline_ids: string[] | null
@@ -2283,6 +2287,7 @@ export type Database = {
           expires_at?: string
           full_name: string
           id?: string
+          in_recruiter_pool?: boolean
           invited_by?: string | null
           phone?: string | null
           pipeline_ids?: string[] | null
@@ -2299,6 +2304,7 @@ export type Database = {
           expires_at?: string
           full_name?: string
           id?: string
+          in_recruiter_pool?: boolean
           invited_by?: string | null
           phone?: string | null
           pipeline_ids?: string[] | null

@@ -105,6 +105,7 @@ export function useUsersAndInvites() {
       invite_status: invite.status,
       expires_at: invite.expires_at,
       pipeline_assignments: invite.pipeline_ids || [],
+      in_recruiter_pool: invite.in_recruiter_pool ?? false,
     })),
     // Then existing users (excluding those with a pending invite to avoid duplicates)
     ...(usersQuery.data || [])
@@ -165,6 +166,7 @@ export function useUsersAndInvites() {
           guardian_for_contact_id: user.guardian_for_contact_id ?? null,
           is_invite: false,
           pipeline_assignments: user.pipeline_assignments || [],
+          in_recruiter_pool: user.in_recruiter_pool ?? false,
         }
       }),
   ]
@@ -244,6 +246,7 @@ export function useInviteUser() {
       calendlyUrl,
       zoomUrl,
       pipelineIds,
+      inRecruiterPool,
     }: {
       email: string
       fullName: string
@@ -253,6 +256,7 @@ export function useInviteUser() {
       calendlyUrl?: string
       zoomUrl?: string
       pipelineIds?: string[]
+      inRecruiterPool?: boolean
     }) => {
       const response = await fetch('/api/users/invite', {
         method: 'POST',
@@ -269,6 +273,7 @@ export function useInviteUser() {
           calendlyUrl,
           zoomUrl,
           pipelineIds,
+          inRecruiterPool: inRecruiterPool === true,
         }),
       })
 

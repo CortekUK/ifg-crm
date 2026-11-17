@@ -181,7 +181,18 @@ export function UsersTable({
 
                 {/* Role */}
                 <TableCell>
-                  <Badge className={role.className}>{role.label}</Badge>
+                  <div className="flex flex-wrap items-center gap-1">
+                    <Badge className={role.className}>{role.label}</Badge>
+                    {user.in_recruiter_pool && user.role !== 'player' && (
+                      <Badge
+                        variant="outline"
+                        className="text-xs font-normal"
+                        title="Given new deals automatically from website forms and round-robin"
+                      >
+                        Recruiter pool
+                      </Badge>
+                    )}
+                  </div>
                 </TableCell>
 
                 {/* Status */}

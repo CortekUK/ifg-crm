@@ -518,26 +518,19 @@ export async function assignRoundRobinOwner(
 ): Promise<string | null> {
   let assignedOwnerId: string | null = null
   let roundRobinUsers = configured || []
-  // Empty selection means "round-robin across all staff" — that's what
-  // the automation builder's UI promises. Resolve it to every active
-  // recruiter, admin and super_admin here so deals always get an owner.
+  // Empty selection means "round-robin across the recruiter pool". The pool
+  // is chosen per person under Users (profiles.in_recruiter_pool). It used to
+  // be every active recruiter, admin and super_admin, so anyone added to the
+  // CRM in a staff role started taking leads the same day, whether or not
+  // they were meant to (Jake Millard, Nov 2026).
   // An unowned deal silently falls back to the Nathan Bibby catch-all
   // for the email from-name, from-address, AND signature, which looks
-  // like a bug to the operator. Ordered by created_at so the rotation
-  // array is stable across submissions (round_robin_next walks it by
-  // position).
+  // like a bug to the operator.
   if (roundRobinUsers.length === 0) {
-    const { data: staff } = await supabase
-      .from('profiles')
-      .select('id')
-      .in('role', ['recruiter', 'admin', 'super_admin'])
-      .eq('is_active', true)
-      .not('email', 'in', excludedDealOwnerFilter())
-      .order('created_at', { ascending: true })
-    roundRobinUsers = (staff ?? []).map((r) => r.id as string)
+    roundRobinUsers = await recruiterPool(supabase)
   } else {
     // A hand-picked rotation was only ever used verbatim, so a recruiter who
-    // leaves keeps taking their turn: their leads land on a deal nobody works,
+    // leaves (or is taken out of the pool) keeps taking their turn: their leads land on a deal nobody works,
     // and the sequence emails go out under their name. Deactivating an account
     // should be enough to take them out of the rotation, without someone
     // remembering to edit every automation that names them.
@@ -549,6 +542,7 @@ export async function assignRoundRobinOwner(
       .select('id')
       .in('id', roundRobinUsers)
       .eq('is_active', true)
+      .eq('in_recruiter_pool', true)
       .not('email', 'in', excludedDealOwnerFilter())
     const activeIds = new Set((active ?? []).map((r) => r.id as string))
     const stillActive = roundRobinUsers.filter((id) => activeIds.has(id))
@@ -557,14 +551,7 @@ export async function assignRoundRobinOwner(
     // beats leaving the deal unowned, which silently routes its emails to the
     // catch-all sender.
     if (stillActive.length === 0) {
-      const { data: staff } = await supabase
-        .from('profiles')
-        .select('id')
-        .in('role', ['recruiter', 'admin', 'super_admin'])
-        .eq('is_active', true)
-        .not('email', 'in', excludedDealOwnerFilter())
-        .order('created_at', { ascending: true })
-      roundRobinUsers = (staff ?? []).map((r) => r.id as string)
+      roundRobinUsers = await recruiterPool(supabase)
     } else {
       roundRobinUsers = stillActive
     }
@@ -578,4 +565,19 @@ export async function assignRoundRobinOwner(
     assignedOwnerId = rrError ? roundRobinUsers[0] : (nextUserId as string | null)
   }
   return assignedOwnerId
+}
+
+/**
+ * Everyone in the recruiter pool, oldest account first so the rotation array
+ * is stable across submissions (round_robin_next walks it by position).
+ */
+async function recruiterPool(supabase: SupabaseClient): Promise<string[]> {
+  const { data: staff } = await supabase
+    .from('profiles')
+    .select('id')
+    .eq('in_recruiter_pool', true)
+    .eq('is_active', true)
+    .not('email', 'in', excludedDealOwnerFilter())
+    .order('created_at', { ascending: true })
+  return (staff ?? []).map((r) => r.id as string)
 }

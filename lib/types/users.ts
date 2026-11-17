@@ -23,6 +23,7 @@ export interface User {
   contact_id?: string | null
   guardian_for_contact_id?: string | null
   pipeline_assignments?: string[] // IDs of pipelines the user is assigned to
+  in_recruiter_pool?: boolean // receives deals automatically (form submissions, round-robin)
 }
 
 export interface UserInvite {
@@ -36,6 +37,7 @@ export interface UserInvite {
   zoom_url: string | null
   phone: string | null
   pipeline_ids: string[] | null
+  in_recruiter_pool?: boolean
   invited_by: string | null
   status: InviteStatus
   created_at: string
@@ -60,6 +62,7 @@ export interface UserOrInvite {
   email_confirmed_at?: string | null
   password_set_at?: string | null
   pipeline_assignments?: string[]
+  in_recruiter_pool?: boolean
   contact_id?: string | null
   guardian_for_contact_id?: string | null
   // Invite-specific fields
@@ -91,4 +94,5 @@ export interface UpdateUserInput {
   email_signature?: string
   is_active?: boolean
   pipeline_assignments?: string[]
+  in_recruiter_pool?: boolean
 }

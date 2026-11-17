@@ -11,9 +11,9 @@ import type { SupabaseClient } from '@supabase/supabase-js'
  * about why.
  *
  * So the owner is resolved rather than assumed:
- *   1. someone assigned to this pipeline (round-robin across them)
+ *   1. someone in the recruiter pool assigned to this pipeline (random pick)
  *   2. otherwise the person acting, if they are allowed to own deals
- *   3. otherwise any active recruiter
+ *   3. otherwise anyone in the recruiter pool
  *   4. otherwise null — the deal is created unowned rather than not at all
  *
  * Returning null is deliberate. An unowned deal is visible and can be assigned
@@ -42,6 +42,7 @@ export async function resolveDealOwner(
     .from('profiles')
     .select('id')
     .contains('pipeline_assignments', [pipelineId])
+    .eq('in_recruiter_pool', true)
     .eq('is_active', true)
     .neq('email', EXCLUDED_OWNER_EMAIL)
 
@@ -64,11 +65,11 @@ export async function resolveDealOwner(
     return { ownerId: actingUserId, reason: 'self' }
   }
 
-  // 3. any active recruiter
+  // 3. anyone in the recruiter pool
   const { data: anyone } = await supabase
     .from('profiles')
     .select('id')
-    .eq('role', 'recruiter')
+    .eq('in_recruiter_pool', true)
     .eq('is_active', true)
     .neq('email', EXCLUDED_OWNER_EMAIL)
     .limit(1)

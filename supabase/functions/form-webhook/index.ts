@@ -246,16 +246,18 @@ Deno.serve(async (req) => {
       }
 
       // Get round-robin user assignment. When the configurer left everyone
-      // unchecked, fall back to "all active staff" (recruiters, admins and
-      // super_admins) so the deal still gets an owner — landing ownerless was
-      // the most common form-webhook failure mode before this fallback existed.
+      // unchecked, fall back to the recruiter pool (profiles.in_recruiter_pool,
+      // chosen per person under Users) so the deal still gets an owner —
+      // landing ownerless was the most common form-webhook failure mode
+      // before this fallback existed. round_robin_next also drops anyone
+      // outside the pool, so a hand-picked list can't bypass it.
       let roundRobinUsers = config.round_robin_users || []
 
       if (roundRobinUsers.length === 0) {
         const { data: fallbackUsers } = await supabase
           .from('profiles')
           .select('id')
-          .in('role', ['recruiter', 'admin', 'super_admin'])
+          .eq('in_recruiter_pool', true)
           .eq('is_active', true)
           .neq('email', 'superadmin@theinternationalfootballgroup.com')
           .order('created_at', { ascending: true })

@@ -273,11 +273,12 @@ export function ConfigureAutomationModal({
   // doesn't have to remember the slug. Top 12 most-recent are rendered as
   // one-click chips below the Form ID input.
 
-  // Round-robin candidates for deal_creation. Only role='recruiter' —
-  // admins and super_admins exist to manage the platform, not to own
-  // leads, so the client doesn't want them surfacing as candidates here.
+  // Round-robin candidates for deal_creation: the recruiter pool, chosen per
+  // person under Users. This used to be role='recruiter' only, while the
+  // server's "nobody ticked" fallback took every recruiter, admin and super
+  // admin — so the list here never matched who actually got the leads.
   const recruiters = users.filter(
-    (u) => u.role === 'recruiter' && !isExcludedDealOwnerEmail(u.email)
+    (u) => u.in_recruiter_pool && u.is_active && !isExcludedDealOwnerEmail(u.email)
   )
 
   // The stage a reply should land a player on.
@@ -1166,9 +1167,9 @@ export function ConfigureAutomationModal({
                       </h3>
                       <p className="text-sm text-muted-foreground">
                         Select recruiters to include in round-robin assignment.
-                        Leave everyone unchecked to round-robin across all
-                        recruiters. Admins and super_admins aren&apos;t eligible
-                        to own deals.
+                        Leave everyone unchecked to round-robin across everyone
+                        in the recruiter pool. Who is in the pool is set per
+                        person under Users.
                       </p>
                       <div className="grid grid-cols-2 gap-2">
                         {recruiters.map((user) => (
