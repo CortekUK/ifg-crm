@@ -33,6 +33,7 @@ const pageTitles: Record<string, string> = {
   '/contacts': 'CONTACTS',
   '/pipelines': 'PIPELINES',
   '/outlook': 'OUTLOOK',
+  '/meta': 'META LEADS',
   '/sms-replies': 'REPLIES', // Redirect legacy route
   '/email-replies': 'REPLIES', // Redirect legacy route
   '/campaigns': 'CAMPAIGNS',

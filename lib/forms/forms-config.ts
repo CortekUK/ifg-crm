@@ -11,6 +11,8 @@ export const FORM_LABELS: Record<string, string> = {
   gapyear: 'Gap Year Programme',
   university: 'University Programme',
   summer: 'Summer Residency',
+  // A Meta lead whose programme is not known yet (no deal is created).
+  meta: 'Meta lead (no programme)',
 }
 
 // Maps the website's form key (the tab the applicant chose) onto the CRM

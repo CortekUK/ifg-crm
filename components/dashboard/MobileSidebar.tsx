@@ -18,6 +18,7 @@ import {
   Users,
   GitBranch,
   Mail,
+  Megaphone,
   Send,
   FileText,
   Zap,
@@ -52,6 +53,8 @@ const navSections = [
       { href: '/contacts', label: 'Contacts', icon: Users },
       { href: '/pipelines', label: 'Pipelines', icon: GitBranch },
       { href: '/outlook', label: 'Outlook', icon: Mail },
+      // Recruiters see the lead list; the admin tabs inside are role-gated.
+      { href: '/meta', label: 'Meta Leads', icon: Megaphone },
     ],
   },
   {
