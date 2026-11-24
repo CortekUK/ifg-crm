@@ -21,6 +21,7 @@ import {
   RANGE_OPTIONS,
   programmeVar,
   fmtDateTime,
+  fmtShortDateTime,
   rangeStart,
   type RangeValue,
 } from './shared'
@@ -239,16 +240,16 @@ export function MetaLeadsTab({
 
         {/* Table */}
         <div className={cn('transition-opacity', isFetching && !isLoading && 'opacity-70')}>
-          <Table>
+          <Table className="table-fixed">
             <TableHeader className="bg-muted/40">
               <TableRow className="hover:bg-transparent">
-                <TableHead className="min-w-[240px] pl-4 text-xs uppercase tracking-wide text-muted-foreground">Lead</TableHead>
-                <TableHead className="hidden text-xs uppercase tracking-wide text-muted-foreground md:table-cell">Programme</TableHead>
-                <TableHead className="hidden text-xs uppercase tracking-wide text-muted-foreground lg:table-cell">Campaign / ad</TableHead>
-                <TableHead className="hidden text-xs uppercase tracking-wide text-muted-foreground xl:table-cell">Form</TableHead>
-                <TableHead className="text-xs uppercase tracking-wide text-muted-foreground">Status</TableHead>
-                <TableHead className="hidden text-xs uppercase tracking-wide text-muted-foreground sm:table-cell">Owner</TableHead>
-                <TableHead className="hidden pr-4 text-right text-xs uppercase tracking-wide text-muted-foreground md:table-cell">Submitted</TableHead>
+                <TableHead className="pl-4 text-xs uppercase tracking-wide text-muted-foreground">Lead</TableHead>
+                <TableHead className="hidden w-[180px] text-xs uppercase tracking-wide text-muted-foreground md:table-cell">Programme</TableHead>
+                <TableHead className="hidden w-[200px] text-xs uppercase tracking-wide text-muted-foreground xl:table-cell">Campaign / ad</TableHead>
+                <TableHead className="hidden w-[170px] text-xs uppercase tracking-wide text-muted-foreground 2xl:table-cell">Form</TableHead>
+                <TableHead className="w-[100px] text-xs uppercase tracking-wide text-muted-foreground">Status</TableHead>
+                <TableHead className="hidden w-[140px] text-xs uppercase tracking-wide text-muted-foreground xl:table-cell">Owner</TableHead>
+                <TableHead className="hidden w-[130px] pr-4 text-right text-xs uppercase tracking-wide text-muted-foreground lg:table-cell">Submitted</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -285,17 +286,17 @@ export function MetaLeadsTab({
                       </div>
                     </TableCell>
                     <TableCell className="hidden md:table-cell"><ProgrammeBadge programme={l.programme} /></TableCell>
-                    <TableCell className="hidden max-w-[240px] lg:table-cell">
+                    <TableCell className="hidden xl:table-cell">
                       <div className="truncate text-sm">{l.campaign_name ?? '—'}</div>
                       <div className="truncate text-xs text-muted-foreground">{l.ad_name ?? ''}</div>
                     </TableCell>
-                    <TableCell className="hidden max-w-[200px] truncate text-sm text-muted-foreground xl:table-cell">{l.form_name ?? '—'}</TableCell>
+                    <TableCell className="hidden truncate text-sm text-muted-foreground 2xl:table-cell" title={l.form_name ?? undefined}>{l.form_name ?? '—'}</TableCell>
                     <TableCell><LeadStatusBadge status={l.status} /></TableCell>
-                    <TableCell className="hidden text-sm sm:table-cell">
+                    <TableCell className="hidden truncate text-sm xl:table-cell">
                       {l.deal?.deal_owner?.full_name ?? <span className="text-muted-foreground">—</span>}
                     </TableCell>
-                    <TableCell className="hidden pr-4 text-right text-sm text-muted-foreground md:table-cell">
-                      {fmtDateTime(l.lead_created_at)}
+                    <TableCell className="hidden pr-4 text-right text-sm tabular-nums text-muted-foreground lg:table-cell" title={fmtDateTime(l.lead_created_at)}>
+                      {fmtShortDateTime(l.lead_created_at)}
                     </TableCell>
                   </TableRow>
                 ))

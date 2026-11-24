@@ -115,6 +115,16 @@ export function fmtDateTime(iso: string | null | undefined) {
   })
 }
 
+/** "24 Nov, 23:31" this year, "24 Nov 2025" before: fits a table column. */
+export function fmtShortDateTime(iso: string | null | undefined) {
+  if (!iso) return '—'
+  const d = new Date(iso)
+  if (d.getFullYear() !== new Date().getFullYear()) {
+    return d.toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' })
+  }
+  return d.toLocaleString(undefined, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+}
+
 export function fmtDate(iso: string | null | undefined) {
   if (!iso) return '—'
   return new Date(iso).toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' })
