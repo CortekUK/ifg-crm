@@ -99,7 +99,7 @@ export function MetaFormsTab({ canReachMeta }: { canReachMeta: boolean }) {
               <TableRow><TableCell colSpan={5}><Skeleton className="h-6 w-full" /></TableCell></TableRow>
             ) : forms.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={5} className="py-10 text-center text-sm text-muted-foreground">
+                <TableCell colSpan={5} className="whitespace-normal py-10 text-center text-sm text-muted-foreground">
                   No forms yet. They appear when the first lead arrives, when a CSV is imported, or with Sync forms from Meta.
                 </TableCell>
               </TableRow>

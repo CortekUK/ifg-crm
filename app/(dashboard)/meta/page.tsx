@@ -75,14 +75,20 @@ function MetaPageInner() {
 
       <Tabs value={tab} onValueChange={setTab}>
         {isAdmin && (
-          <TabsList variant="line" className="mb-2">
+          <TabsList variant="line" className="mb-3">
             <TabsTrigger value="leads">Leads</TabsTrigger>
             <TabsTrigger value="reports">Reports</TabsTrigger>
             <TabsTrigger value="forms">Forms</TabsTrigger>
             <TabsTrigger value="connection">Connection</TabsTrigger>
           </TabsList>
         )}
-        <TabsContent value="leads"><MetaLeadsTab isAdmin={isAdmin} /></TabsContent>
+        <TabsContent value="leads">
+          <MetaLeadsTab
+            isAdmin={isAdmin}
+            onImport={isAdmin ? () => setImportOpen(true) : undefined}
+            onSetup={isAdmin ? () => setTab('connection') : undefined}
+          />
+        </TabsContent>
         {isAdmin && (
           <>
             <TabsContent value="reports"><MetaReportsTab /></TabsContent>

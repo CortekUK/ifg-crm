@@ -17,21 +17,32 @@ import {
   PlatformIcon,
   ProgrammeBadge,
   PROGRAMME_ORDER,
+  PROGRAMME_VARS,
   RANGE_OPTIONS,
+  programmeVar,
   fmtDateTime,
   rangeStart,
   type RangeValue,
 } from './shared'
-import { Search, Inbox } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Search, Inbox, FileUp, PlugZap } from 'lucide-react'
 
 type ProgrammeFilter = MetaProgramme | 'unassigned' | 'all'
 
 /**
- * The lead list, laid out like Meta's Leads Center: programme tabs across
- * the top, filters in one row, then the leads newest first. Paged on the
+ * The lead list, laid out like Meta's Leads Center: one panel with
+ * programme chips, filters in one row, then the leads newest first. Paged on the
  * server so it stays quick with thousands of leads.
  */
-export function MetaLeadsTab({ isAdmin }: { isAdmin: boolean }) {
+export function MetaLeadsTab({
+  isAdmin,
+  onImport,
+  onSetup,
+}: {
+  isAdmin: boolean
+  onImport?: () => void
+  onSetup?: () => void
+}) {
   const [programme, setProgramme] = useState<ProgrammeFilter>('all')
   const [platform, setPlatform] = useState<MetaPlatform | 'all'>('all')
   const [status, setStatus] = useState<MetaLeadFilters['status']>('all')
@@ -80,156 +91,218 @@ export function MetaLeadsTab({ isAdmin }: { isAdmin: boolean }) {
   ]
 
   const leads = data?.leads ?? []
+  const filtered =
+    programme !== 'all' || platform !== 'all' || status !== 'all' || campaignId !== 'all' || range !== 'all' || !!debounced
+  // Nothing has ever arrived: show the getting-started panel, not an empty grid.
+  const noLeadsAtAll = !isLoading && report !== undefined && report.total === 0 && !filtered
+
+  const clearFilters = () => {
+    setProgramme('all')
+    setPlatform('all')
+    setStatus('all')
+    setCampaignId('all')
+    setRange('all')
+    setSearch('')
+    setPage(1)
+  }
+
+  if (noLeadsAtAll) {
+    return (
+      <div className="rounded-xl border bg-card px-6 py-16">
+        <div className="mx-auto flex max-w-md flex-col items-center text-center">
+          <div className="flex items-center gap-2">
+            <PlatformIcon platform="facebook" className="h-10 w-10" />
+            <PlatformIcon platform="instagram" className="h-10 w-10" />
+          </div>
+          <h3 className="mt-5 text-lg font-semibold text-foreground">No Meta leads yet</h3>
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+            When someone fills in an Instant Form on Facebook or Instagram, they appear here within seconds, sorted
+            by programme and added to contacts, lists and the right pipeline.
+          </p>
+          {isAdmin && (
+            <div className="mt-6 flex flex-col gap-2 sm:flex-row">
+              {onImport && (
+                <Button onClick={onImport}>
+                  <FileUp className="mr-1.5 h-4 w-4" /> Import a Meta CSV
+                </Button>
+              )}
+              {onSetup && (
+                <Button variant="outline" onClick={onSetup}>
+                  <PlugZap className="mr-1.5 h-4 w-4" /> Check the connection
+                </Button>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-3">
-      {/* Programme tabs */}
-      <div className="flex gap-1 overflow-x-auto border-b scrollbar-hide">
-        {tabs.map((t) => (
-          <button
-            key={t.value}
-            type="button"
-            onClick={() => reset(setProgramme)(t.value)}
-            className={cn(
-              '-mb-px flex shrink-0 items-center gap-2 border-b-2 px-3 py-2 text-sm font-medium transition-colors',
-              programme === t.value
-                ? 'border-primary text-foreground'
-                : 'border-transparent text-muted-foreground hover:text-foreground',
-            )}
-          >
-            {t.label}
-            {t.count !== undefined && (
-              <span className="rounded-full bg-muted px-1.5 py-0.5 text-[11px] tabular-nums text-muted-foreground">{t.count}</span>
-            )}
-          </button>
-        ))}
-      </div>
-
-      {/* Filters, one row */}
-      <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
-        <div className="relative flex-1 lg:max-w-xs">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value)
-              setPage(1)
-            }}
-            placeholder="Search name, email or phone"
-            className="pl-9"
-          />
+      <div className="overflow-hidden rounded-xl border bg-card">
+        {/* Programme chips */}
+        <div className="flex gap-2 overflow-x-auto border-b px-4 py-3 scrollbar-hide">
+          {tabs.map((t) => {
+            const active = programme === t.value
+            return (
+              <button
+                key={t.value}
+                type="button"
+                onClick={() => reset(setProgramme)(t.value)}
+                className={cn(
+                  'flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors',
+                  PROGRAMME_VARS,
+                  active
+                    ? 'border-primary bg-primary text-primary-foreground'
+                    : 'border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground',
+                )}
+              >
+                {t.value !== 'all' && (
+                  <span
+                    className="h-2 w-2 rounded-full"
+                    style={{ background: programmeVar(t.value === 'unassigned' ? null : t.value) }}
+                  />
+                )}
+                {t.label}
+                {t.count !== undefined && (
+                  <span
+                    className={cn(
+                      'rounded-full px-1.5 text-[11px] tabular-nums',
+                      active ? 'bg-primary-foreground/20' : 'bg-muted',
+                    )}
+                  >
+                    {t.count}
+                  </span>
+                )}
+              </button>
+            )
+          })}
         </div>
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-          <Select value={platform} onValueChange={(v) => reset(setPlatform)(v as MetaPlatform | 'all')}>
-            <SelectTrigger className="sm:w-[150px]"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All platforms</SelectItem>
-              <SelectItem value="facebook">Facebook</SelectItem>
-              <SelectItem value="instagram">Instagram</SelectItem>
-              <SelectItem value="messenger">Messenger</SelectItem>
-              <SelectItem value="unknown">Not stated</SelectItem>
-            </SelectContent>
-          </Select>
-          <Select value={campaignId} onValueChange={reset(setCampaignId)}>
-            <SelectTrigger className="sm:w-[200px]"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All campaigns</SelectItem>
-              {campaigns.map((c) => (
-                <SelectItem key={c.campaign_id ?? 'none'} value={c.campaign_id ?? 'none'}>
-                  {c.campaign_name ?? (c.campaign_id ? `Campaign ${c.campaign_id}` : 'No campaign recorded')}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select value={status ?? 'all'} onValueChange={(v) => reset(setStatus)(v as MetaLeadFilters['status'])}>
-            <SelectTrigger className="sm:w-[170px]"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Any status</SelectItem>
-              <SelectItem value="processed">In CRM</SelectItem>
-              <SelectItem value="attention">Needs attention</SelectItem>
-              <SelectItem value="pending">Waiting</SelectItem>
-              <SelectItem value="dry_run">Dry run</SelectItem>
-            </SelectContent>
-          </Select>
-          <Select value={range} onValueChange={(v) => reset(setRange)(v as RangeValue)}>
-            <SelectTrigger className="sm:w-[150px]"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              {RANGE_OPTIONS.map((r) => (
-                <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
 
-      {/* Table */}
-      <div className={cn('rounded-xl border bg-card transition-opacity', isFetching && !isLoading && 'opacity-70')}>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Lead</TableHead>
-              <TableHead className="hidden md:table-cell">Programme</TableHead>
-              <TableHead className="hidden lg:table-cell">Campaign / ad</TableHead>
-              <TableHead className="hidden xl:table-cell">Form</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead className="hidden sm:table-cell">Owner</TableHead>
-              <TableHead className="hidden md:table-cell">Submitted</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {isLoading ? (
-              Array.from({ length: 6 }).map((_, i) => (
-                <TableRow key={i}>
-                  {Array.from({ length: 7 }).map((__, j) => (
-                    <TableCell key={j}><Skeleton className="h-5 w-full max-w-[160px]" /></TableCell>
-                  ))}
-                </TableRow>
-              ))
-            ) : leads.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={7}>
-                  <div className="flex flex-col items-center justify-center gap-2 py-14 text-center text-muted-foreground">
-                    <Inbox className="h-8 w-8" />
-                    <p className="text-sm font-medium">No Meta leads here</p>
-                    <p className="max-w-sm text-xs">
-                      Leads from Facebook and Instagram lead ads appear here as they arrive.
-                      {isAdmin && ' To bring in older leads, use Import CSV or pull them from a form on the Forms tab.'}
-                    </p>
-                  </div>
-                </TableCell>
+        {/* Filters, one row */}
+        <div className="flex flex-col gap-2 border-b px-4 py-3 lg:flex-row lg:items-center">
+          <div className="relative flex-1 lg:max-w-xs">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value)
+                setPage(1)
+              }}
+              placeholder="Search name, email or phone"
+              className="pl-9"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap lg:ml-auto">
+            <Select value={platform} onValueChange={(v) => reset(setPlatform)(v as MetaPlatform | 'all')}>
+              <SelectTrigger className="sm:w-[150px]"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All platforms</SelectItem>
+                <SelectItem value="facebook">Facebook</SelectItem>
+                <SelectItem value="instagram">Instagram</SelectItem>
+                <SelectItem value="messenger">Messenger</SelectItem>
+                <SelectItem value="unknown">Not stated</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select value={campaignId} onValueChange={reset(setCampaignId)}>
+              <SelectTrigger className="sm:w-[200px]"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All campaigns</SelectItem>
+                {campaigns.map((c) => (
+                  <SelectItem key={c.campaign_id ?? 'none'} value={c.campaign_id ?? 'none'}>
+                    {c.campaign_name ?? (c.campaign_id ? `Campaign ${c.campaign_id}` : 'No campaign recorded')}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select value={status ?? 'all'} onValueChange={(v) => reset(setStatus)(v as MetaLeadFilters['status'])}>
+              <SelectTrigger className="sm:w-[160px]"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Any status</SelectItem>
+                <SelectItem value="processed">In CRM</SelectItem>
+                <SelectItem value="attention">Needs attention</SelectItem>
+                <SelectItem value="pending">Waiting</SelectItem>
+                <SelectItem value="dry_run">Dry run</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select value={range} onValueChange={(v) => reset(setRange)(v as RangeValue)}>
+              <SelectTrigger className="sm:w-[140px]"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {RANGE_OPTIONS.map((r) => (
+                  <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+
+        {/* Table */}
+        <div className={cn('transition-opacity', isFetching && !isLoading && 'opacity-70')}>
+          <Table>
+            <TableHeader className="bg-muted/40">
+              <TableRow className="hover:bg-transparent">
+                <TableHead className="min-w-[240px] pl-4 text-xs uppercase tracking-wide text-muted-foreground">Lead</TableHead>
+                <TableHead className="hidden text-xs uppercase tracking-wide text-muted-foreground md:table-cell">Programme</TableHead>
+                <TableHead className="hidden text-xs uppercase tracking-wide text-muted-foreground lg:table-cell">Campaign / ad</TableHead>
+                <TableHead className="hidden text-xs uppercase tracking-wide text-muted-foreground xl:table-cell">Form</TableHead>
+                <TableHead className="text-xs uppercase tracking-wide text-muted-foreground">Status</TableHead>
+                <TableHead className="hidden text-xs uppercase tracking-wide text-muted-foreground sm:table-cell">Owner</TableHead>
+                <TableHead className="hidden pr-4 text-right text-xs uppercase tracking-wide text-muted-foreground md:table-cell">Submitted</TableHead>
               </TableRow>
-            ) : (
-              leads.map((l) => (
-                <TableRow key={l.id} className="cursor-pointer" onClick={() => setOpenId(l.id)}>
-                  <TableCell>
-                    <div className="flex items-center gap-2.5">
-                      <PlatformIcon platform={l.platform} className="h-5 w-5 shrink-0" />
-                      <div className="min-w-0">
-                        <div className="truncate font-medium text-foreground">{l.full_name || l.email || 'Not fetched yet'}</div>
-                        <div className="truncate text-xs text-muted-foreground">
-                          {[l.email, l.phone].filter(Boolean).join(' · ') || '—'}
-                        </div>
-                      </div>
+            </TableHeader>
+            <TableBody>
+              {isLoading ? (
+                Array.from({ length: 6 }).map((_, i) => (
+                  <TableRow key={i}>
+                    {Array.from({ length: 7 }).map((__, j) => (
+                      <TableCell key={j} className="py-3"><Skeleton className="h-5 w-full max-w-[160px]" /></TableCell>
+                    ))}
+                  </TableRow>
+                ))
+              ) : leads.length === 0 ? (
+                <TableRow className="hover:bg-transparent">
+                  <TableCell colSpan={7} className="whitespace-normal">
+                    <div className="mx-auto flex max-w-sm flex-col items-center justify-center gap-2 py-14 text-center text-muted-foreground">
+                      <Inbox className="h-8 w-8" />
+                      <p className="text-sm font-medium text-foreground">No leads match these filters</p>
+                      <Button variant="link" size="sm" onClick={clearFilters}>Clear filters</Button>
                     </div>
                   </TableCell>
-                  <TableCell className="hidden md:table-cell"><ProgrammeBadge programme={l.programme} /></TableCell>
-                  <TableCell className="hidden max-w-[220px] lg:table-cell">
-                    <div className="truncate text-sm">{l.campaign_name ?? '—'}</div>
-                    <div className="truncate text-xs text-muted-foreground">{l.ad_name ?? ''}</div>
-                  </TableCell>
-                  <TableCell className="hidden max-w-[180px] truncate text-sm xl:table-cell">{l.form_name ?? '—'}</TableCell>
-                  <TableCell><LeadStatusBadge status={l.status} /></TableCell>
-                  <TableCell className="hidden text-sm sm:table-cell">
-                    {l.deal?.deal_owner?.full_name ?? <span className="text-muted-foreground">—</span>}
-                  </TableCell>
-                  <TableCell className="hidden whitespace-nowrap text-sm text-muted-foreground md:table-cell">
-                    {fmtDateTime(l.lead_created_at)}
-                  </TableCell>
                 </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
+              ) : (
+                leads.map((l) => (
+                  <TableRow key={l.id} className="cursor-pointer" onClick={() => setOpenId(l.id)}>
+                    <TableCell className="py-3 pl-4">
+                      <div className="flex items-center gap-3">
+                        <PlatformIcon platform={l.platform} className="h-7 w-7 shrink-0" />
+                        <div className="min-w-0">
+                          <div className="truncate font-medium text-foreground">{l.full_name || l.email || 'Not fetched yet'}</div>
+                          <div className="truncate text-xs text-muted-foreground">
+                            {[l.email, l.phone].filter(Boolean).join(' · ') || '—'}
+                          </div>
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell className="hidden md:table-cell"><ProgrammeBadge programme={l.programme} /></TableCell>
+                    <TableCell className="hidden max-w-[240px] lg:table-cell">
+                      <div className="truncate text-sm">{l.campaign_name ?? '—'}</div>
+                      <div className="truncate text-xs text-muted-foreground">{l.ad_name ?? ''}</div>
+                    </TableCell>
+                    <TableCell className="hidden max-w-[200px] truncate text-sm text-muted-foreground xl:table-cell">{l.form_name ?? '—'}</TableCell>
+                    <TableCell><LeadStatusBadge status={l.status} /></TableCell>
+                    <TableCell className="hidden text-sm sm:table-cell">
+                      {l.deal?.deal_owner?.full_name ?? <span className="text-muted-foreground">—</span>}
+                    </TableCell>
+                    <TableCell className="hidden pr-4 text-right text-sm text-muted-foreground md:table-cell">
+                      {fmtDateTime(l.lead_created_at)}
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </div>
       </div>
 
       {(data?.total ?? 0) > 0 && (

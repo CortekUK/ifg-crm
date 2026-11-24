@@ -229,7 +229,7 @@ export function MetaReportsTab() {
                 <TableRow><TableCell colSpan={7}><Skeleton className="h-6 w-full" /></TableCell></TableRow>
               ) : (data?.by_campaign ?? []).length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={7} className="py-8 text-center text-sm text-muted-foreground">No campaigns in this period.</TableCell>
+                  <TableCell colSpan={7} className="whitespace-normal py-8 text-center text-sm text-muted-foreground">No campaigns in this period.</TableCell>
                 </TableRow>
               ) : (
                 data!.by_campaign.map((c) => (
