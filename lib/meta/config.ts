@@ -15,8 +15,8 @@
  *   META_GRAPH_VERSION         Optional, defaults below.
  */
 
-/** v26.0 was released 29 Jul 2026. Override with META_GRAPH_VERSION. */
-export const DEFAULT_GRAPH_VERSION = 'v26.0'
+/** The newest version Meta's Graph API Explorer offered on 24 Nov 2026. Override with META_GRAPH_VERSION. */
+export const DEFAULT_GRAPH_VERSION = 'v27.0'
 
 /**
  * The token permissions Meta's lead-retrieval guide lists. Anything missing
