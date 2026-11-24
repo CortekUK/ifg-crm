@@ -246,10 +246,10 @@ export function MetaLeadsTab({
                 <TableHead className="pl-4 text-xs uppercase tracking-wide text-muted-foreground">Lead</TableHead>
                 <TableHead className="hidden w-[180px] text-xs uppercase tracking-wide text-muted-foreground md:table-cell">Programme</TableHead>
                 <TableHead className="hidden w-[200px] text-xs uppercase tracking-wide text-muted-foreground xl:table-cell">Campaign / ad</TableHead>
-                <TableHead className="hidden w-[170px] text-xs uppercase tracking-wide text-muted-foreground 2xl:table-cell">Form</TableHead>
-                <TableHead className="w-[100px] text-xs uppercase tracking-wide text-muted-foreground">Status</TableHead>
-                <TableHead className="hidden w-[140px] text-xs uppercase tracking-wide text-muted-foreground xl:table-cell">Owner</TableHead>
-                <TableHead className="hidden w-[130px] pr-4 text-right text-xs uppercase tracking-wide text-muted-foreground lg:table-cell">Submitted</TableHead>
+                <TableHead className="hidden w-[170px] text-xs uppercase tracking-wide text-muted-foreground min-[1700px]:table-cell">Form</TableHead>
+                <TableHead className="w-[140px] text-xs uppercase tracking-wide text-muted-foreground">Status</TableHead>
+                <TableHead className="hidden w-[150px] text-xs uppercase tracking-wide text-muted-foreground 2xl:table-cell">Owner</TableHead>
+                <TableHead className="hidden w-[170px] pr-5 text-right text-xs uppercase tracking-wide text-muted-foreground lg:table-cell">Submitted</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -290,12 +290,12 @@ export function MetaLeadsTab({
                       <div className="truncate text-sm">{l.campaign_name ?? '—'}</div>
                       <div className="truncate text-xs text-muted-foreground">{l.ad_name ?? ''}</div>
                     </TableCell>
-                    <TableCell className="hidden truncate text-sm text-muted-foreground 2xl:table-cell" title={l.form_name ?? undefined}>{l.form_name ?? '—'}</TableCell>
+                    <TableCell className="hidden truncate text-sm text-muted-foreground min-[1700px]:table-cell" title={l.form_name ?? undefined}>{l.form_name ?? '—'}</TableCell>
                     <TableCell><LeadStatusBadge status={l.status} /></TableCell>
-                    <TableCell className="hidden truncate text-sm xl:table-cell">
+                    <TableCell className="hidden truncate text-sm 2xl:table-cell">
                       {l.deal?.deal_owner?.full_name ?? <span className="text-muted-foreground">—</span>}
                     </TableCell>
-                    <TableCell className="hidden pr-4 text-right text-sm tabular-nums text-muted-foreground lg:table-cell" title={fmtDateTime(l.lead_created_at)}>
+                    <TableCell className="hidden pr-5 text-right text-sm tabular-nums text-muted-foreground lg:table-cell" title={fmtDateTime(l.lead_created_at)}>
                       {fmtShortDateTime(l.lead_created_at)}
                     </TableCell>
                   </TableRow>
