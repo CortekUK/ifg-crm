@@ -201,6 +201,9 @@ async function upsertGraphForm(supabase: SupabaseClient, f: GraphForm, pageId: s
     synced_at: new Date().toISOString(),
   }
   if (!existing?.programme) row.programme = guessProgramme(f.name)
+  // A form seen for the first time: look back a day on its first poll, so
+  // leads it took before the CRM found it are not skipped.
+  if (!existing) row.last_polled_at = new Date(Date.now() - 24 * 3600_000).toISOString()
   await supabase.from('meta_lead_forms').upsert(row, { onConflict: 'form_id' })
 }
 

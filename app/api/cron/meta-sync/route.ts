@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getServiceClient } from '@/lib/forms/process-submission'
-import { pollRecentLeads, processDueLeads } from '@/lib/meta/ingest'
+import { pollRecentLeads, processDueLeads, syncPagesAndForms } from '@/lib/meta/ingest'
+import { metaConfig } from '@/lib/meta/config'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -8,6 +9,8 @@ export const maxDuration = 300
 
 /**
  * Every 10 minutes (vercel.json):
+ *   0. pick up Pages and forms created since the last run, so a new
+ *      campaign's form is watched without anyone clicking "Find pages";
  *   1. ask Meta for any lead newer than our last look on each known form, so a
  *      missed webhook arrives late rather than never;
  *   2. process every lead that is due: new ones, and failed ones whose retry
@@ -30,9 +33,18 @@ export async function GET(request: NextRequest) {
   if (!supabase) return NextResponse.json({ error: 'Server configuration error' }, { status: 500 })
 
   try {
+    let sync: { pages: number; forms: number; errors: string[] } | { error: string } | null = null
+    if (metaConfig().accessToken) {
+      try {
+        sync = await syncPagesAndForms(supabase)
+      } catch (err) {
+        // Not fatal: the forms already known are still polled below.
+        sync = { error: err instanceof Error ? err.message : String(err) }
+      }
+    }
     const poll = await pollRecentLeads(supabase, 60_000)
     const work = await processDueLeads(supabase, { budgetMs: 200_000, limit: 300 })
-    return NextResponse.json({ success: true, poll, work })
+    return NextResponse.json({ success: true, sync, poll, work })
   } catch (error) {
     console.error('meta sync cron failed:', error)
     return NextResponse.json(
