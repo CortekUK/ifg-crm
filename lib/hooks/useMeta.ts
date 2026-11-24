@@ -76,14 +76,17 @@ export function useMetaLead(id: string | null) {
   })
 }
 
-export function useMetaReport(range: { from?: string | null; to?: string | null } = {}) {
+export function useMetaReport(
+  range: { from?: string | null; to?: string | null; includeDryRun?: boolean } = {},
+) {
   return useQuery({
-    queryKey: ['meta-report', range.from ?? null, range.to ?? null],
+    queryKey: ['meta-report', range.from ?? null, range.to ?? null, !!range.includeDryRun],
     queryFn: async () => {
       const supabase = createClient()
       const { data, error } = await supabase.rpc('meta_lead_report', {
         p_from: range.from ?? null,
         p_to: range.to ?? null,
+        p_include_dry_run: !!range.includeDryRun,
       })
       if (error) throw error
       return data as MetaReport

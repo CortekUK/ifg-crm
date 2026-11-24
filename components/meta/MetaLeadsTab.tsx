@@ -57,8 +57,9 @@ export function MetaLeadsTab({ isAdmin }: { isAdmin: boolean }) {
     [programme, platform, status, campaignId, range, debounced, page, pageSize],
   )
   const { data, isLoading, isFetching } = useMetaLeads(filters)
-  // All-time counts for the tabs and the campaign list.
-  const { data: report } = useMetaReport()
+  // All-time counts for the tabs and the campaign list, dry runs included so
+  // they match the list.
+  const { data: report } = useMetaReport({ includeDryRun: true })
 
   const counts = useMemo(() => {
     const by: Record<string, number> = {}

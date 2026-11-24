@@ -185,9 +185,12 @@ CREATE POLICY meta_leads_admin_write ON public.meta_leads
 -- Reporting: counted in the database so the page stays fast at thousands of
 -- leads. SECURITY INVOKER, so the caller's RLS applies.
 -- ---------------------------------------------------------------------------
+-- Reports leave dry runs out (test leads are not leads); the Leads tab's
+-- counts include them so they match the list beneath.
 CREATE OR REPLACE FUNCTION public.meta_lead_report(
   p_from TIMESTAMPTZ DEFAULT NULL,
-  p_to   TIMESTAMPTZ DEFAULT NULL
+  p_to   TIMESTAMPTZ DEFAULT NULL,
+  p_include_dry_run BOOLEAN DEFAULT false
 ) RETURNS JSONB
 LANGUAGE sql
 STABLE
@@ -197,7 +200,7 @@ AS $$
   WITH l AS (
     SELECT *, lead_created_at AS at
     FROM meta_leads
-    WHERE status <> 'dry_run'
+    WHERE (p_include_dry_run OR status <> 'dry_run')
       AND (p_from IS NULL OR lead_created_at >= p_from)
       AND (p_to   IS NULL OR lead_created_at <  p_to)
   )
@@ -239,7 +242,7 @@ AS $$
   );
 $$;
 
-GRANT EXECUTE ON FUNCTION public.meta_lead_report(TIMESTAMPTZ, TIMESTAMPTZ) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.meta_lead_report(TIMESTAMPTZ, TIMESTAMPTZ, BOOLEAN) TO authenticated;
 
 -- Leads per form, and how many are waiting on a programme or are dry runs,
 -- for the Forms tab.
