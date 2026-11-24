@@ -37,6 +37,9 @@ export function MetaImportDialog({ open, onOpenChange }: { open: boolean; onOpen
   const [programmes, setProgrammes] = useState<Record<string, MetaProgramme | null>>({})
   const [preview, setPreview] = useState<{ alreadyImported: number; existingContacts: number } | null>(null)
   const [startAutomations, setStartAutomations] = useState(false)
+  // On by default: the first import of a file is a preview. Unticking it
+  // creates real contacts and deals in the CRM.
+  const [dryRun, setDryRun] = useState(true)
   const [phase, setPhase] = useState<'pick' | 'review' | 'importing' | 'done'>('pick')
   const [progress, setProgress] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -60,6 +63,7 @@ export function MetaImportDialog({ open, onOpenChange }: { open: boolean; onOpen
     setProgrammes({})
     setPreview(null)
     setStartAutomations(false)
+    setDryRun(true)
     setPhase('pick')
     setProgress('')
     setError(null)
@@ -109,6 +113,7 @@ export function MetaImportDialog({ open, onOpenChange }: { open: boolean; onOpen
         const r = await metaPost<{ inserted: number; duplicates: number }>('/api/meta/import', {
           records: records.slice(i, i + 300),
           quiet: !startAutomations,
+          dryRun,
           formProgrammes: programmes,
         })
         inserted += r.inserted
@@ -117,7 +122,11 @@ export function MetaImportDialog({ open, onOpenChange }: { open: boolean; onOpen
       }
       setProgress(`${inserted} new, ${duplicates} already imported. Adding to the CRM…`)
       const done = await drainMetaQueue((n, left) => setProgress(`${n} processed, ${left} to go…`))
-      setProgress(`${inserted} lead${inserted === 1 ? '' : 's'} imported (${duplicates} already here), ${done} processed.`)
+      setProgress(
+        dryRun
+          ? `${inserted} lead${inserted === 1 ? '' : 's'} stored as a dry run (${duplicates} already here). Nothing was created: open a lead to see what it would do.`
+          : `${inserted} lead${inserted === 1 ? '' : 's'} imported (${duplicates} already here), ${done} processed.`,
+      )
       setPhase('done')
       for (const k of ['meta-leads', 'meta-report', 'meta-forms', 'meta-form-counts', 'meta-status']) {
         qc.invalidateQueries({ queryKey: [k] })
@@ -216,6 +225,17 @@ export function MetaImportDialog({ open, onOpenChange }: { open: boolean; onOpen
               </p>
             </div>
 
+            <label className="flex items-start gap-2 rounded-lg border border-violet-300 bg-violet-50 p-3 text-sm dark:border-violet-500/30 dark:bg-violet-500/10">
+              <Checkbox checked={dryRun} onCheckedChange={(v) => setDryRun(v === true)} disabled={busy || phase === 'done'} />
+              <span>
+                Dry run
+                <span className="block text-xs text-muted-foreground">
+                  Store the leads and show what each would do, without creating any contact or deal. Untick to import for
+                  real; leads from a dry run are then converted, not duplicated.
+                </span>
+              </span>
+            </label>
+
             <label className="flex items-start gap-2 rounded-lg border p-3 text-sm">
               <Checkbox checked={startAutomations} onCheckedChange={(v) => setStartAutomations(v === true)} disabled={busy || phase === 'done'} />
               <span>
@@ -241,7 +261,7 @@ export function MetaImportDialog({ open, onOpenChange }: { open: boolean; onOpen
               {phase !== 'pick' && (
                 <Button onClick={runImport} disabled={busy}>
                   {busy && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
-                  Import {records.length} lead{records.length === 1 ? '' : 's'}
+                  {dryRun ? 'Dry run' : 'Import'} {records.length} lead{records.length === 1 ? '' : 's'}
                 </Button>
               )}
             </>

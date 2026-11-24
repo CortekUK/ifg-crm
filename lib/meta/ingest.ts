@@ -385,8 +385,10 @@ export async function processLead(
     }
 
     // 3. Dry run: show what would happen, touch nothing.
+    // A CSV import is an explicit admin action, so it is live; a dry-run
+    // import ('test') never is, whatever its page.
     let live = opts.forceLive || lead.origin === 'csv'
-    if (!live && lead.page_id) {
+    if (!live && lead.page_id && lead.origin !== 'test') {
       const { data: page } = await supabase.from('meta_pages').select('is_live').eq('page_id', lead.page_id).maybeSingle()
       live = !!page?.is_live
     }
@@ -677,7 +679,7 @@ export async function syncPagesAndForms(
 export async function importRecords(
   supabase: SupabaseClient,
   records: MetaLeadRecord[],
-  opts: { quiet: boolean; formProgrammes: Record<string, MetaProgramme | null> },
+  opts: { quiet: boolean; dryRun?: boolean; formProgrammes: Record<string, MetaProgramme | null> },
 ): Promise<{ inserted: string[]; duplicates: number }> {
   // The programme chosen per form in the import dialog is a confirmed choice.
   for (const [formKey, programme] of Object.entries(opts.formProgrammes)) {
@@ -689,7 +691,30 @@ export async function importRecords(
       { onConflict: 'form_id' },
     )
   }
-  const res = await storeFullLeads(supabase, records.map((record) => ({ record })), 'csv', opts.quiet)
+  const res = await storeFullLeads(
+    supabase,
+    records.map((record) => ({ record })),
+    opts.dryRun ? 'test' : 'csv',
+    opts.quiet,
+  )
+
+  // Importing for real a file that was first imported as a dry run: the
+  // leads already exist (as dry runs), so promote them rather than skip them.
+  if (!opts.dryRun && res.duplicates > 0) {
+    const ids = records.map((r) => r.leadgen_id)
+    for (let i = 0; i < ids.length; i += 200) {
+      const { data } = await supabase
+        .from('meta_leads')
+        .update({ origin: 'csv', status: 'pending', quiet: opts.quiet, next_attempt_at: new Date().toISOString() })
+        .in('leadgen_id', ids.slice(i, i + 200))
+        .eq('origin', 'test')
+        .eq('status', 'dry_run')
+        .select('id')
+      const promoted = (data ?? []).map((r) => r.id as string)
+      res.inserted.push(...promoted)
+      res.duplicates -= promoted.length
+    }
+  }
 
   // Apply the dialog's choice to each new lead: a programme is a decision made
   // by hand, and "decide later" must not be overridden by a name guess.

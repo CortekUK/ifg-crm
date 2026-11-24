@@ -14,8 +14,9 @@ export const maxDuration = 60
  *   { preview: true, leadgen_ids, emails }
  *       → how many are already stored as Meta leads, and how many are
  *         already contacts. Writes nothing.
- *   { records, quiet, formProgrammes }
- *       → stores the leads (duplicates skipped). Processing follows through
+ *   { records, quiet, dryRun, formProgrammes }
+ *       → stores the leads (duplicates skipped; dryRun stores them as dry
+ *         runs that create nothing). Processing follows through
  *         /api/meta/process.
  */
 export async function POST(request: NextRequest) {
@@ -27,6 +28,7 @@ export async function POST(request: NextRequest) {
     emails?: string[]
     records?: MetaLeadRecord[]
     quiet?: boolean
+    dryRun?: boolean
     formProgrammes?: Record<string, MetaProgramme | null>
   }
 
@@ -52,6 +54,7 @@ export async function POST(request: NextRequest) {
     if (records.length === 0) return NextResponse.json({ error: 'No records' }, { status: 400 })
     const r = await importRecords(supabase, records, {
       quiet: body.quiet !== false,
+      dryRun: body.dryRun === true,
       formProgrammes: body.formProgrammes ?? {},
     })
     return NextResponse.json({ inserted: r.inserted.length, duplicates: r.duplicates })
