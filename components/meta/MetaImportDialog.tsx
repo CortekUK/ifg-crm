@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { decodeMetaExport, parseMetaExport, type MetaLeadRecord } from '@/lib/meta/csv'
 import { PROGRAMME_LABELS, guessProgramme } from '@/lib/meta/mapping'
 import { drainMetaQueue, metaPost } from '@/lib/hooks/useMeta'
+import { toast } from '@/lib/hooks/use-toast'
 import type { MetaProgramme } from '@/lib/types/meta'
 import { PROGRAMME_ORDER } from './shared'
 import { FileUp, Loader2 } from 'lucide-react'
@@ -40,7 +41,7 @@ export function MetaImportDialog({ open, onOpenChange }: { open: boolean; onOpen
   // On by default: the first import of a file is a preview. Unticking it
   // creates real contacts and deals in the CRM.
   const [dryRun, setDryRun] = useState(true)
-  const [phase, setPhase] = useState<'pick' | 'review' | 'importing' | 'done'>('pick')
+  const [phase, setPhase] = useState<'pick' | 'review' | 'importing'>('pick')
   const [progress, setProgress] = useState('')
   const [error, setError] = useState<string | null>(null)
 
@@ -122,15 +123,20 @@ export function MetaImportDialog({ open, onOpenChange }: { open: boolean; onOpen
       }
       setProgress(`${inserted} new, ${duplicates} already imported. Adding to the CRM…`)
       const done = await drainMetaQueue((n, left) => setProgress(`${n} processed, ${left} to go…`))
-      setProgress(
-        dryRun
-          ? `${inserted} lead${inserted === 1 ? '' : 's'} stored as a dry run (${duplicates} already here). Nothing was created: open a lead to see what it would do.`
-          : `${inserted} lead${inserted === 1 ? '' : 's'} imported (${duplicates} already here), ${done} processed.`,
-      )
-      setPhase('done')
       for (const k of ['meta-leads', 'meta-report', 'meta-forms', 'meta-form-counts', 'meta-status']) {
         qc.invalidateQueries({ queryKey: [k] })
       }
+      const leads = `${inserted} lead${inserted === 1 ? '' : 's'}`
+      const already = duplicates ? ` ${duplicates} were already here.` : ''
+      toast({
+        title: dryRun ? `${leads} stored as a dry run` : `${leads} imported`,
+        description: dryRun
+          ? `Nothing was created: open a lead to see what it would do.${already}`
+          : `${done} added to contacts, lists and pipelines.${already}`,
+      })
+      // Done: close the box and leave the result in the toast.
+      reset()
+      onOpenChange(false)
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
       setPhase('review')
@@ -208,7 +214,7 @@ export function MetaImportDialog({ open, onOpenChange }: { open: boolean; onOpen
                   <Select
                     value={programmes[g.key] ?? NONE}
                     onValueChange={(v) => setProgrammes((p) => ({ ...p, [g.key]: v === NONE ? null : (v as MetaProgramme) }))}
-                    disabled={busy || phase === 'done'}
+                    disabled={busy}
                   >
                     <SelectTrigger className="h-8 sm:w-[180px]"><SelectValue /></SelectTrigger>
                     <SelectContent>
@@ -226,7 +232,7 @@ export function MetaImportDialog({ open, onOpenChange }: { open: boolean; onOpen
             </div>
 
             <label className="flex items-start gap-2 rounded-lg border border-violet-300 bg-violet-50 p-3 text-sm dark:border-violet-500/30 dark:bg-violet-500/10">
-              <Checkbox checked={dryRun} onCheckedChange={(v) => setDryRun(v === true)} disabled={busy || phase === 'done'} />
+              <Checkbox checked={dryRun} onCheckedChange={(v) => setDryRun(v === true)} disabled={busy} />
               <span>
                 Dry run
                 <span className="block text-xs text-muted-foreground">
@@ -237,7 +243,7 @@ export function MetaImportDialog({ open, onOpenChange }: { open: boolean; onOpen
             </label>
 
             <label className="flex items-start gap-2 rounded-lg border p-3 text-sm">
-              <Checkbox checked={startAutomations} onCheckedChange={(v) => setStartAutomations(v === true)} disabled={busy || phase === 'done'} />
+              <Checkbox checked={startAutomations} onCheckedChange={(v) => setStartAutomations(v === true)} disabled={busy} />
               <span>
                 Start the automation emails for these leads
                 <span className="block text-xs text-muted-foreground">
@@ -253,18 +259,12 @@ export function MetaImportDialog({ open, onOpenChange }: { open: boolean; onOpen
         {error && <p className="text-sm text-red-600">{error}</p>}
 
         <DialogFooter>
-          {phase === 'done' ? (
-            <Button onClick={() => { reset(); onOpenChange(false) }}>Close</Button>
-          ) : (
-            <>
-              <Button variant="outline" disabled={busy} onClick={() => { reset(); onOpenChange(false) }}>Cancel</Button>
-              {phase !== 'pick' && (
-                <Button onClick={runImport} disabled={busy}>
-                  {busy && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
-                  {dryRun ? 'Dry run' : 'Import'} {records.length} lead{records.length === 1 ? '' : 's'}
-                </Button>
-              )}
-            </>
+          <Button variant="outline" disabled={busy} onClick={() => { reset(); onOpenChange(false) }}>Cancel</Button>
+          {phase !== 'pick' && (
+            <Button onClick={runImport} disabled={busy}>
+              {busy && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
+              {dryRun ? 'Dry run' : 'Import'} {records.length} lead{records.length === 1 ? '' : 's'}
+            </Button>
           )}
         </DialogFooter>
       </DialogContent>
