@@ -61,6 +61,14 @@ export interface ProcessArgs {
    * location tag). Used to label chatbot-sourced leads.
    */
   tags?: { name: string; category?: string }[]
+  /**
+   * Create the deal as usual, but do not enrol it in the automation and do not
+   * send the new-lead alert. For leads that arrive late or in bulk (a Meta
+   * backfill or CSV import): a welcome sequence weeks after somebody filled in
+   * a form, or a hundred alerts in a minute, is worse than none. Defaults to
+   * false, so every existing caller behaves exactly as before.
+   */
+  quiet?: boolean
   /** Optional pre-built service-role client (defaults to one built from env). */
   supabase?: SupabaseClient
 }
@@ -70,6 +78,8 @@ export interface ProcessResult {
   contactId?: string
   isNew?: boolean
   submissionId?: string
+  /** The first deal this submission created or matched, if any. */
+  dealId?: string
   error?: string
 }
 
@@ -368,7 +378,9 @@ export async function processFormSubmission(args: ProcessArgs): Promise<ProcessR
           } else {
             if (!firstDeal) {
               firstDeal = { dealId: newDeal.id, automationId: automation.id, ownerId: assignedOwnerId }
-
+            }
+            // Still the first deal of this submission: alert its owner.
+            if (firstDeal.dealId === newDeal.id && !args.quiet) {
               // Alert the recruiter this lead was just assigned to. Only for
               // the first deal of a submission: one enquiry can fan out into
               // several pipelines, and the person who has to act on it does
@@ -390,7 +402,7 @@ export async function processFormSubmission(args: ProcessArgs): Promise<ProcessR
               })
             }
             const firstStep = automation.steps?.slice().sort((a, b) => a.step_order - b.step_order)?.[0]
-            if (firstStep) {
+            if (firstStep && !args.quiet) {
               await supabase.from('automation_enrollments').insert({
                 automation_id: automation.id,
                 deal_id: newDeal.id,
@@ -420,7 +432,7 @@ export async function processFormSubmission(args: ProcessArgs): Promise<ProcessR
       await supabase.from('form_submissions').update(patch).eq('id', submissionId)
     }
 
-    return { ok: true, contactId, isNew, submissionId }
+    return { ok: true, contactId, isNew, submissionId, dealId: firstDeal?.dealId }
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown error'
     await safeLogFailure(supabase, formId, formSource, rawPayload, message, email)
