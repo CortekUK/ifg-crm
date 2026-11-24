@@ -30,7 +30,10 @@ export class MetaGraphError extends Error {
 
 /** Plain-English reason, shown on the lead and the Connection tab. */
 function friendly(code: number | undefined, subcode: number | undefined, message: string): string {
-  if (code === 190) return `Meta token is invalid or expired. Generate a new system user token. (${message})`
+  if (code === 190 && /page access token/i.test(message)) {
+    return `The token cannot act for this Page: check the Page is assigned to it and it has pages_show_list. (${message})`
+  }
+  if (code === 190) return `Meta token is invalid or expired. Generate a new token. (${message})`
   if (code === 10 || code === 200 || code === 283 || (code !== undefined && code >= 200 && code < 300)) {
     return `Meta refused access: the token is missing a permission or leads access on the Page. (${message})`
   }
@@ -93,16 +96,30 @@ async function call<T>(
 const pageTokenCache = new Map<string, { token: string; at: number }>()
 
 /**
- * Meta's guide reads leads with a Page token. The system user token can mint
- * one for any Page assigned to it. If that fails (e.g. a user token without
- * the Page), fall back to the system token itself, which Meta also accepts
- * when the token holder can advertise on the Page.
+ * Meta reads leads, forms and webhook subscriptions with a Page token only
+ * ("This method must be called with a Page Access Token"). The CRM's token
+ * mints one for each Page it manages. /me/accounts returns them with just
+ * pages_show_list; asking the Page itself needs pages_read_engagement too,
+ * so that is only the fallback. If both fail, the CRM's own token is used
+ * and Meta's error says what is missing.
  */
 export async function pageToken(pageId: string | null | undefined): Promise<string | null> {
   const cfg = metaConfig()
   if (!pageId) return cfg.accessToken
   const hit = pageTokenCache.get(pageId)
   if (hit && Date.now() - hit.at < 30 * 60_000) return hit.token
+  try {
+    const r = await call<{ data: { id: string; access_token?: string }[] }>('me/accounts', {
+      params: { fields: 'id,access_token', limit: 100 },
+    })
+    for (const p of r.data ?? []) {
+      if (p.access_token) pageTokenCache.set(p.id, { token: p.access_token, at: Date.now() })
+    }
+    const found = pageTokenCache.get(pageId)
+    if (found) return found.token
+  } catch {
+    /* fall through */
+  }
   try {
     const r = await call<{ access_token?: string }>(pageId, { params: { fields: 'access_token' } })
     if (r.access_token) {
