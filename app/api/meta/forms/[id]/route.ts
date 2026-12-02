@@ -7,7 +7,8 @@ export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
 
-const PROGRAMMES: (MetaProgramme | null)[] = ['summer', 'gapyear', 'university', null]
+// 'list' = list only: contacts go to a list named after the form, no pipeline.
+const PROGRAMMES: (MetaProgramme | 'list' | null)[] = ['summer', 'gapyear', 'university', 'list', null]
 
 /**
  * Save a form's programme and/or field mapping. With reprocess: true, its
@@ -19,7 +20,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   if (error) return error
   const { id } = await params
   const body = (await request.json().catch(() => ({}))) as {
-    programme?: MetaProgramme | null
+    programme?: MetaProgramme | 'list' | null
     field_map?: Record<string, MetaCrmField>
     reprocess?: boolean
   }
@@ -27,7 +28,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   const patch: Record<string, unknown> = {}
   if (body.programme !== undefined) {
     if (!PROGRAMMES.includes(body.programme)) return NextResponse.json({ error: 'Unknown programme' }, { status: 400 })
-    patch.programme = body.programme
+    patch.programme = body.programme === 'list' ? null : body.programme
     patch.programme_confirmed = body.programme !== null
   }
   if (body.field_map) patch.field_map = body.field_map

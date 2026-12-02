@@ -72,7 +72,7 @@ export function MetaLeadDetailSheet({
             <SheetHeader className="border-b">
               <div className="flex flex-wrap items-center gap-2">
                 <PlatformBadge platform={lead.platform} />
-                <ProgrammeBadge programme={lead.programme} />
+                <ProgrammeBadge programme={lead.programme} listOnly={lead.programme_source === 'list'} />
                 <LeadStatusBadge status={lead.status} />
               </div>
               <SheetTitle className="text-lg">{lead.full_name || lead.email || 'Meta lead'}</SheetTitle>
@@ -139,8 +139,12 @@ export function MetaLeadDetailSheet({
 
               <Section title="CRM">
                 <Row label="Programme">
-                  {lead.programme ? PROGRAMME_LABELS[lead.programme] : 'Not decided'}
-                  {lead.programme_source && (
+                  {lead.programme
+                    ? PROGRAMME_LABELS[lead.programme]
+                    : lead.programme_source === 'list'
+                      ? `List only: ${lead.form_name ?? 'form list'}`
+                      : 'Not decided'}
+                  {lead.programme_source && lead.programme_source !== 'list' && (
                     <span className="ml-1 text-xs text-muted-foreground">
                       ({{ form: 'from form', campaign: 'from campaign name', manual: 'set by hand', hold: 'decide later' }[lead.programme_source] ?? lead.programme_source})
                     </span>

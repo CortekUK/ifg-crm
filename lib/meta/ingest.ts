@@ -189,7 +189,7 @@ interface FormRow {
 async function upsertGraphForm(supabase: SupabaseClient, f: GraphForm, pageId: string | null) {
   const { data: existing } = await supabase
     .from('meta_lead_forms')
-    .select('programme')
+    .select('programme, programme_confirmed')
     .eq('form_id', f.id)
     .maybeSingle()
   const row: Record<string, unknown> = {
@@ -200,7 +200,8 @@ async function upsertGraphForm(supabase: SupabaseClient, f: GraphForm, pageId: s
     questions: f.questions ?? [],
     synced_at: new Date().toISOString(),
   }
-  if (!existing?.programme) row.programme = guessProgramme(f.name)
+  // A confirmed form (including "list only") keeps the admin's choice.
+  if (!existing?.programme && !existing?.programme_confirmed) row.programme = guessProgramme(f.name)
   // A form seen for the first time: look back a day on its first poll, so
   // leads it took before the CRM found it are not skipped.
   if (!existing) row.last_polled_at = new Date(Date.now() - 24 * 3600_000).toISOString()
@@ -354,6 +355,9 @@ export async function processLead(
     } else if (form?.programme && form.programme_confirmed) {
       programme = form.programme
       programmeSource = 'form'
+    } else if (form && form.programme_confirmed && !form.programme) {
+      // "List only" form: contact and list, no pipeline.
+      programmeSource = 'list'
     } else if (lead.programme_source === 'hold') {
       programmeSource = 'hold'
     } else if (form?.programme) {
@@ -396,7 +400,7 @@ export async function processLead(
       live = !!page?.is_live
     }
     if (!live) {
-      const preview = await buildPreview(supabase, contact, programme, programmeSource, lead.platform)
+      const preview = await buildPreview(supabase, contact, programme, programmeSource, lead.platform, formListName(programmeSource, form))
       await supabase
         .from('meta_leads')
         .update({ status: 'dry_run', dry_run_preview: preview, error: null, locked_at: null, processed_at: new Date().toISOString() })
@@ -444,9 +448,15 @@ export async function processLead(
     }
 
     await findOrCreateList(supabase, META_LIST, 'Leads from Meta lead ads (Facebook and Instagram)')
-    await addContactToLists(supabase, result.contactId, [META_LIST])
+    const lists = [META_LIST]
+    const formList = formListName(programmeSource, form)
+    if (formList) {
+      await findOrCreateList(supabase, formList, `Leads from the Meta lead form "${formList}"`)
+      lists.push(formList)
+    }
+    await addContactToLists(supabase, result.contactId, lists)
 
-    const status = programme ? 'processed' : 'needs_programme'
+    const status = programme || formList ? 'processed' : 'needs_programme'
     await supabase
       .from('meta_leads')
       .update({
@@ -495,6 +505,7 @@ async function buildPreview(
   programme: MetaProgramme | null,
   programmeSource: string | null,
   platform: string,
+  formList: string | null = null,
 ): Promise<MetaDryRunPreview> {
   const { data: existing } = await supabase
     .from('contacts')
@@ -531,8 +542,19 @@ async function buildPreview(
     existing_deal_in_pipeline: existingDeal,
     would_create_deal: !!target && !existingDeal,
     tags: [META_TAG, ...(p === 'facebook' || p === 'instagram' ? [PLATFORM_LABELS[p]] : []), ...routing.tags.map((t) => t.name)],
-    lists: [META_LIST, ...routing.lists, ...(target ? [`${target.pipelineName} (pipeline list)`] : [])],
+    lists: [
+      META_LIST,
+      ...(formList ? [formList] : []),
+      ...routing.lists,
+      ...(target ? [`${target.pipelineName} (pipeline list)`] : []),
+    ],
   }
+}
+
+/** The list a "list only" form's leads go to: the form's own name. */
+function formListName(programmeSource: string | null, form: FormRow | null): string | null {
+  if (programmeSource !== 'list') return null
+  return form?.name?.trim() || null
 }
 
 /**

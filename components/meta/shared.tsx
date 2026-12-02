@@ -19,7 +19,27 @@ export function programmeVar(p: MetaProgramme | null) {
   return `var(--meta-${p ?? 'none'})`
 }
 
-export function ProgrammeBadge({ programme, className }: { programme: MetaProgramme | null; className?: string }) {
+export function ProgrammeBadge({
+  programme,
+  listOnly,
+  className,
+}: {
+  programme: MetaProgramme | null
+  listOnly?: boolean
+  className?: string
+}) {
+  if (!programme && listOnly) {
+    return (
+      <span
+        className={cn(
+          'inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-2 py-0.5 text-xs font-medium whitespace-nowrap text-muted-foreground',
+          className,
+        )}
+      >
+        List only
+      </span>
+    )
+  }
   return (
     <span
       className={cn(

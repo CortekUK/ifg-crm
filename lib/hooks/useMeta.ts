@@ -172,7 +172,7 @@ export function useUpdateMetaForm() {
   return useMutation({
     mutationFn: (v: {
       formId: string
-      programme?: MetaProgramme | null
+      programme?: MetaProgramme | 'list' | null
       field_map?: Record<string, MetaCrmField>
       reprocess?: boolean
     }) => post<{ reprocessed: number; remaining: number }>(`/api/meta/forms/${v.formId}`, v, 'PATCH'),

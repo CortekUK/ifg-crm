@@ -285,7 +285,7 @@ export function MetaLeadsTab({
                         </div>
                       </div>
                     </TableCell>
-                    <TableCell className="hidden md:table-cell"><ProgrammeBadge programme={l.programme} /></TableCell>
+                    <TableCell className="hidden md:table-cell"><ProgrammeBadge programme={l.programme} listOnly={l.programme_source === 'list'} /></TableCell>
                     <TableCell className="hidden xl:table-cell">
                       <div className="truncate text-sm">{l.campaign_name ?? '—'}</div>
                       <div className="truncate text-xs text-muted-foreground">{l.ad_name ?? ''}</div>

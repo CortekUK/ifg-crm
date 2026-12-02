@@ -23,6 +23,7 @@ import { PROGRAMME_ORDER, fmtDateTime } from './shared'
 import { Download, Loader2, RefreshCw, SlidersHorizontal } from 'lucide-react'
 
 const NONE = '__none'
+const LIST = 'list'
 
 /**
  * Each Instant Form, the programme its leads go to, and how its questions
@@ -40,7 +41,7 @@ export function MetaFormsTab({ canReachMeta }: { canReachMeta: boolean }) {
   const [pulling, setPulling] = useState<MetaLeadForm | null>(null)
 
   const setProgramme = async (f: MetaLeadForm, value: string) => {
-    const programme = value === NONE ? null : (value as MetaProgramme)
+    const programme = value === NONE ? null : (value as MetaProgramme | 'list')
     try {
       const r = await update.mutateAsync({ formId: f.form_id, programme, reprocess: true })
       toast({
@@ -114,13 +115,18 @@ export function MetaFormsTab({ canReachMeta }: { canReachMeta: boolean }) {
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2">
-                        <Select value={f.programme ?? NONE} onValueChange={(v) => setProgramme(f, v)} disabled={update.isPending}>
+                        <Select
+                          value={f.programme ?? (f.programme_confirmed ? LIST : NONE)}
+                          onValueChange={(v) => setProgramme(f, v)}
+                          disabled={update.isPending}
+                        >
                           <SelectTrigger className="h-8 w-[170px]"><SelectValue /></SelectTrigger>
                           <SelectContent>
                             <SelectItem value={NONE}>Not set</SelectItem>
                             {PROGRAMME_ORDER.map((p) => (
                               <SelectItem key={p} value={p}>{PROGRAMME_LABELS[p]}</SelectItem>
                             ))}
+                            <SelectItem value={LIST}>List only (no pipeline)</SelectItem>
                           </SelectContent>
                         </Select>
                         {f.programme && !f.programme_confirmed && (
