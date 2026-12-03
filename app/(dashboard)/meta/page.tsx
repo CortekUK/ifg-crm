@@ -1,7 +1,7 @@
 'use client'
 
 import { Suspense, useState } from 'react'
-import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { usePathname, useSearchParams } from 'next/navigation'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -21,7 +21,6 @@ const ADMIN_TABS = ['reports', 'forms', 'connection'] as const
  * reporting, form mapping, CSV import and the connection status.
  */
 function MetaPageInner() {
-  const router = useRouter()
   const pathname = usePathname()
   const params = useSearchParams()
   const { data: user, isLoading } = useCurrentUser()
@@ -35,7 +34,8 @@ function MetaPageInner() {
     const next = new URLSearchParams(params.toString())
     if (t === 'leads') next.delete('tab')
     else next.set('tab', t)
-    router.replace(`${pathname}${next.size ? `?${next}` : ''}`, { scroll: false })
+    // Browser-only URL change: the tab switches at once, no server round trip.
+    window.history.replaceState(null, '', `${pathname}${next.size ? `?${next}` : ''}`)
   }
 
   if (isLoading) {
