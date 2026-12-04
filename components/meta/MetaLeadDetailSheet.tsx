@@ -8,10 +8,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/components/ui/skeleton'
 import { useToast } from '@/lib/hooks/use-toast'
 import { useMetaForms, useMetaLead, useMetaLeadAction } from '@/lib/hooks/useMeta'
-import { PROGRAMME_LABELS, answerRows } from '@/lib/meta/mapping'
+import { PROGRAMME_LABELS, QUALIFYING_AGES, answerRows, isNotQualified, notQualifiedReasons } from '@/lib/meta/mapping'
 import type { MetaProgramme } from '@/lib/types/meta'
 import { LeadStatusBadge, PlatformBadge, ProgrammeBadge, PROGRAMME_ORDER, fmtDateTime } from './shared'
-import { AlertTriangle, ExternalLink, Loader2, RotateCw, User, Briefcase, FlaskConical } from 'lucide-react'
+import { AlertTriangle, ExternalLink, Loader2, RotateCw, User, Briefcase, FlaskConical, UserX } from 'lucide-react'
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -58,6 +58,7 @@ export function MetaLeadDetailSheet({
   }
 
   const preview = lead?.dry_run_preview
+  const notQualified = !!lead && isNotQualified(lead)
 
   return (
     <Sheet open={!!leadId} onOpenChange={(o) => !o && onClose()}>
@@ -73,14 +74,28 @@ export function MetaLeadDetailSheet({
               <div className="flex flex-wrap items-center gap-2">
                 <PlatformBadge platform={lead.platform} />
                 <ProgrammeBadge programme={lead.programme} listOnly={lead.programme_source === 'list'} />
-                <LeadStatusBadge status={lead.status} />
+                <LeadStatusBadge status={lead.status} notQualified={notQualified} />
               </div>
               <SheetTitle className="text-lg">{lead.full_name || lead.email || 'Meta lead'}</SheetTitle>
               <SheetDescription>Submitted {fmtDateTime(lead.lead_created_at)}</SheetDescription>
             </SheetHeader>
 
             <div className="space-y-5 p-4">
-              {lead.error && (
+              {notQualified && (
+                <div className="space-y-1.5 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+                  <div className="flex items-center gap-2 font-medium">
+                    <UserX className="h-4 w-4" /> Not qualified for a deal
+                  </div>
+                  <p>Missing: {notQualifiedReasons(lead.error)}.</p>
+                  <p className="text-xs opacity-80">
+                    The contact is in the CRM, but no deal was created and no emails were sent.
+                    {lead.programme &&
+                      ` ${PROGRAMME_LABELS[lead.programme]} needs a first and last name, email, phone, state or location, and age ${QUALIFYING_AGES[lead.programme][0]} to ${QUALIFYING_AGES[lead.programme][1]}.`}
+                  </p>
+                </div>
+              )}
+
+              {lead.error && !notQualified && (
                 <div className="flex gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                   <span>{lead.error}</span>
@@ -99,11 +114,13 @@ export function MetaLeadDetailSheet({
                       <li>
                         {preview.would_create_deal
                           ? `create a deal in ${preview.pipeline}`
-                          : preview.existing_deal_in_pipeline
-                            ? `not create a deal (already has one in ${preview.pipeline})`
-                            : preview.programme
-                              ? 'not create a deal: no active form automation for this programme'
-                              : 'not create a deal: no programme yet'}
+                          : preview.not_qualified?.length
+                            ? `not create a deal: not qualified (${preview.not_qualified.join(', ')})`
+                            : preview.existing_deal_in_pipeline
+                              ? `not create a deal (already has one in ${preview.pipeline})`
+                              : preview.programme
+                                ? 'not create a deal: no active form automation for this programme'
+                                : 'not create a deal: no programme yet'}
                       </li>
                       <li>join lists: {preview.lists.join(', ')}</li>
                       <li>get tags: {preview.tags.join(', ')}</li>
@@ -202,7 +219,7 @@ export function MetaLeadDetailSheet({
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    {['failed', 'needs_programme', 'pending', 'dry_run'].includes(lead.status) && (
+                    {(['failed', 'needs_programme', 'pending', 'dry_run'].includes(lead.status) || notQualified) && (
                       <Button
                         size="sm"
                         variant="outline"
@@ -210,7 +227,20 @@ export function MetaLeadDetailSheet({
                         onClick={() => run({ id: lead.id, action: 'reprocess' }, 'Lead run again')}
                       >
                         {action.isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <RotateCw className="mr-1.5 h-4 w-4" />}
-                        Try again
+                        {notQualified ? 'Check again' : 'Try again'}
+                      </Button>
+                    )}
+                    {notQualified && (
+                      <Button
+                        size="sm"
+                        disabled={action.isPending}
+                        onClick={() => {
+                          if (window.confirm('Create the deal anyway? It assigns a recruiter and starts the automation emails to this address.')) {
+                            run({ id: lead.id, action: 'create_deal' }, 'Deal created')
+                          }
+                        }}
+                      >
+                        Create deal anyway
                       </Button>
                     )}
                     {lead.status === 'dry_run' && (

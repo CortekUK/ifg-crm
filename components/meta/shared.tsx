@@ -119,10 +119,21 @@ const STATUS: Record<MetaLeadStatus, { label: string; className: string }> = {
   dry_run: { label: 'Dry run', className: 'bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300' },
 }
 
-export function LeadStatusBadge({ status }: { status: MetaLeadStatus }) {
-  const s = STATUS[status]
+/** In the CRM as a contact, but no deal: it missed IFG's deal criteria. */
+const NOT_QUALIFIED = { label: 'Not qualified', className: STATUS.needs_programme.className }
+
+export function LeadStatusBadge({
+  status,
+  notQualified,
+  title,
+}: {
+  status: MetaLeadStatus
+  notQualified?: boolean
+  title?: string
+}) {
+  const s = notQualified ? NOT_QUALIFIED : STATUS[status]
   return (
-    <span className={cn('inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium whitespace-nowrap', s.className)}>
+    <span title={title} className={cn('inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium whitespace-nowrap', s.className)}>
       {s.label}
     </span>
   )

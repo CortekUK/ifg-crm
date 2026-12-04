@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createClient } from '@/lib/supabase/client'
+import { NOT_QUALIFIED_PREFIX } from '@/lib/meta/mapping'
 import type {
   MetaConnectionStatus,
   MetaCrmField,
@@ -46,6 +47,9 @@ export function useMetaLeads(filters: MetaLeadFilters) {
       else if (filters.programme && filters.programme !== 'all') q = q.eq('programme', filters.programme)
       if (filters.platform && filters.platform !== 'all') q = q.eq('platform', filters.platform)
       if (filters.status === 'attention') q = q.in('status', ['needs_programme', 'failed'])
+      else if (filters.status === 'not_qualified') {
+        q = q.eq('status', 'processed').is('deal_id', null).like('error', `${NOT_QUALIFIED_PREFIX}%`)
+      }
       else if (filters.status && filters.status !== 'all') q = q.eq('status', filters.status)
       if (filters.campaignId && filters.campaignId !== 'all') {
         q = filters.campaignId === 'none' ? q.is('campaign_id', null) : q.eq('campaign_id', filters.campaignId)
@@ -161,7 +165,7 @@ function useInvalidateMeta() {
 export function useMetaLeadAction() {
   const invalidate = useInvalidateMeta()
   return useMutation({
-    mutationFn: (v: { id: string; action: 'set_programme' | 'reprocess' | 'process_live'; programme?: MetaProgramme }) =>
+    mutationFn: (v: { id: string; action: 'set_programme' | 'reprocess' | 'process_live' | 'create_deal'; programme?: MetaProgramme }) =>
       post<{ ok: boolean; status?: string; error?: string }>(`/api/meta/leads/${v.id}`, v),
     onSettled: invalidate,
   })

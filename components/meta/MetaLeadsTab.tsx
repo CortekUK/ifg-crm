@@ -8,7 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { TablePagination } from '@/components/ui/table-pagination'
 import { useDebouncedValue } from '@/lib/hooks/useDebouncedValue'
 import { useMetaLeads, useMetaReport } from '@/lib/hooks/useMeta'
-import { PROGRAMME_LABELS } from '@/lib/meta/mapping'
+import { PROGRAMME_LABELS, isNotQualified, notQualifiedReasons } from '@/lib/meta/mapping'
 import { cn } from '@/lib/utils'
 import type { MetaLeadFilters, MetaPlatform, MetaProgramme } from '@/lib/types/meta'
 import { MetaLeadDetailSheet } from './MetaLeadDetailSheet'
@@ -222,6 +222,7 @@ export function MetaLeadsTab({
               <SelectContent>
                 <SelectItem value="all">Any status</SelectItem>
                 <SelectItem value="processed">In CRM</SelectItem>
+                <SelectItem value="not_qualified">Not qualified</SelectItem>
                 <SelectItem value="attention">Needs attention</SelectItem>
                 <SelectItem value="pending">Waiting</SelectItem>
                 <SelectItem value="dry_run">Dry run</SelectItem>
@@ -291,7 +292,13 @@ export function MetaLeadsTab({
                       <div className="truncate text-xs text-muted-foreground">{l.ad_name ?? ''}</div>
                     </TableCell>
                     <TableCell className="hidden truncate text-sm text-muted-foreground min-[1700px]:table-cell" title={l.form_name ?? undefined}>{l.form_name ?? '—'}</TableCell>
-                    <TableCell><LeadStatusBadge status={l.status} /></TableCell>
+                    <TableCell>
+                      <LeadStatusBadge
+                        status={l.status}
+                        notQualified={isNotQualified(l)}
+                        title={isNotQualified(l) ? notQualifiedReasons(l.error) : undefined}
+                      />
+                    </TableCell>
                     <TableCell className="hidden truncate text-sm 2xl:table-cell">
                       {l.deal?.deal_owner?.full_name ?? <span className="text-muted-foreground">—</span>}
                     </TableCell>

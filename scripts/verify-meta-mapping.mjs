@@ -121,6 +121,34 @@ try {
   const p2 = csv.parseMetaExport('id,created_time,form_name,platform,email,full_name\nl:9,2026-10-01T00:00:00+0000,"University, June",fb,a@b.com,"Ann, Bee"')
   eq('utf8 csv form name with comma', p2.leads[0].form_name, 'University, June')
 
+  // Age answers (free text on IFG's forms) and the deal criteria
+  const at = new Date('2026-12-04T12:00:00Z')
+  eq('age field guessed', m.guessCrmField('age_of_player_/_athlete', 'Age Of Player / Athlete'), 'age')
+  eq('page is not age', m.guessCrmField('facebook_page'), 'ignore')
+  eq('age plain', m.parseAgeAnswer('18', at), [18, 18])
+  eq('age words', m.parseAgeAnswer('20 years old', at), [20, 20])
+  eq('age range', m.parseAgeAnswer('18-20', at), [18, 20])
+  eq('age plus', m.parseAgeAnswer('24+', at), [24, 99])
+  eq('age dob us', m.parseAgeAnswer('06/20/2007', at), [19, 19])
+  eq('age birth year', m.parseAgeAnswer('2011 male', at), [14, 15])
+  eq('age with year after', m.parseAgeAnswer('19/2007', at), [19, 19])
+  eq('age range with intake year', m.parseAgeAnswer('19-20 in 2027', at), [19, 20])
+  eq('age nothing', m.parseAgeAnswer('not sure', at), null)
+  eq('age from dob question', m.leadAgeRange([], {}, { date_of_birth: '2008-04-16' }, at), [18, 18])
+  eq('age question saved as ignore still read',
+    m.leadAgeRange([{ name: 'age_of_player_/_athlete', values: ['17'] }], { 'age_of_player_/_athlete': 'ignore' }, {}, at), [17, 17])
+  const ok = { first_name: 'Ann', last_name: 'Bee', email: 'a@b.com', phone: '+1', state: 'Texas', country: 'US' }
+  eq('qualifies', m.qualificationProblems(ok, [18, 18], 'university'), [])
+  eq('range inside qualifies', m.qualificationProblems(ok, [18, 20], 'gapyear'), [])
+  eq('range partly outside', m.qualificationProblems(ok, [21, 23], 'university'), ['age 21-23 (University needs 17 to 21)'])
+  eq('summer too young', m.qualificationProblems(ok, [13, 13], 'summer'), ['age 13 (Summer Residency needs 14 to 18)'])
+  eq('one-word name and no age', m.qualificationProblems({ ...ok, last_name: null }, null, 'summer'),
+    ['no last name', 'no age (Summer Residency needs 14 to 18)'])
+  eq('country is enough location', m.qualificationProblems({ ...ok, state: null }, [17, 17], 'gapyear'), [])
+  eq('not qualified lead', m.isNotQualified({ status: 'processed', deal_id: null, error: m.NOT_QUALIFIED_PREFIX + 'no phone.' }), true)
+  eq('other processed lead', m.isNotQualified({ status: 'processed', deal_id: null, error: null }), false)
+  eq('reasons text', m.notQualifiedReasons(m.NOT_QUALIFIED_PREFIX + 'no phone, age 22 (University needs 17 to 21).'), 'no phone, age 22 (University needs 17 to 21)')
+
   // Signature
   const body = '{"object":"page"}'
   const good = 'sha256=' + createHmac('sha256', 'shh').update(body).digest('hex')

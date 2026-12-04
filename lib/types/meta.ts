@@ -52,6 +52,7 @@ export type MetaCrmField =
   | 'graduation_year'
   | 'expected_year_of_entry'
   | 'length_of_stay'
+  | 'age'
   | 'ignore'
 
 export interface MetaLeadForm {
@@ -77,6 +78,8 @@ export interface MetaDryRunPreview {
   existing_contact: boolean
   existing_deal_in_pipeline: boolean
   would_create_deal: boolean
+  /** Why the lead misses IFG's deal criteria; empty or absent when it qualifies. */
+  not_qualified?: string[]
   tags: string[]
   lists: string[]
 }
@@ -128,7 +131,7 @@ export interface MetaLeadFilters {
   search?: string
   programme?: MetaProgramme | 'unassigned' | 'all'
   platform?: MetaPlatform | 'all'
-  status?: MetaLeadStatus | 'attention' | 'all'
+  status?: MetaLeadStatus | 'attention' | 'not_qualified' | 'all'
   campaignId?: string | 'all'
   formId?: string | 'all'
   dateFrom?: string

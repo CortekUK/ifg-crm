@@ -18,8 +18,11 @@ import {
   effectiveFieldMap,
   fieldDataToContact,
   guessProgramme,
+  leadAgeRange,
   leadDisplayName,
   normalisePlatform,
+  NOT_QUALIFIED_PREFIX,
+  qualificationProblems,
 } from './mapping'
 import type { MetaLeadRecord } from './csv'
 import type {
@@ -271,6 +274,7 @@ interface LeadRow {
   status: string
   quiet: boolean
   attempts: number
+  lead_created_at: string | null
 }
 
 function backoff(attempts: number, permanent: boolean): string {
@@ -294,6 +298,8 @@ export interface ProcessLeadOptions {
   forceLive?: boolean
   /** Statuses this call may pick the lead up from. */
   from?: string[]
+  /** Create the deal even if the lead misses the deal criteria (admin action). */
+  ignoreQualification?: boolean
 }
 
 /**
@@ -391,6 +397,15 @@ export async function processLead(
       return { ok: false, error: 'No email' }
     }
 
+    // Only a lead that meets IFG's criteria gets a deal; the rest stay contacts.
+    const notQualified = programme && !opts.ignoreQualification
+      ? qualificationProblems(
+          contact,
+          leadAgeRange(fieldData, fieldMap, contact, new Date(lead.lead_created_at ?? Date.now())),
+          programme,
+        )
+      : []
+
     // 3. Dry run: show what would happen, touch nothing.
     // A CSV import is an explicit admin action, so it is live; a dry-run
     // import ('test') never is, whatever its page.
@@ -400,7 +415,7 @@ export async function processLead(
       live = !!page?.is_live
     }
     if (!live) {
-      const preview = await buildPreview(supabase, contact, programme, programmeSource, lead.platform, formListName(programmeSource, form))
+      const preview = await buildPreview(supabase, contact, programme, programmeSource, lead.platform, formListName(programmeSource, form), notQualified)
       await supabase
         .from('meta_leads')
         .update({ status: 'dry_run', dry_run_preview: preview, error: null, locked_at: null, processed_at: new Date().toISOString() })
@@ -439,6 +454,7 @@ export async function processLead(
           : []),
       ],
       quiet: lead.quiet,
+      skipDeal: notQualified.length > 0,
       supabase,
     })
 
@@ -464,9 +480,11 @@ export async function processLead(
         contact_id: result.contactId,
         deal_id: result.dealId ?? null,
         form_submission_id: result.submissionId ?? null,
-        error: programme && !result.dealId
-          ? 'No active form automation matches this programme, so no deal was created.'
-          : null,
+        error: notQualified.length
+          ? `${NOT_QUALIFIED_PREFIX}${notQualified.join(', ')}.`
+          : programme && !result.dealId
+            ? 'No active form automation matches this programme, so no deal was created.'
+            : null,
         dry_run_preview: null,
         locked_at: null,
         processed_at: new Date().toISOString(),
@@ -506,6 +524,7 @@ async function buildPreview(
   programmeSource: string | null,
   platform: string,
   formList: string | null = null,
+  notQualified: string[] = [],
 ): Promise<MetaDryRunPreview> {
   const { data: existing } = await supabase
     .from('contacts')
@@ -540,7 +559,8 @@ async function buildPreview(
     pipeline: target?.pipelineName ?? null,
     existing_contact: !!existing,
     existing_deal_in_pipeline: existingDeal,
-    would_create_deal: !!target && !existingDeal,
+    would_create_deal: !!target && !existingDeal && notQualified.length === 0,
+    not_qualified: notQualified,
     tags: [META_TAG, ...(p === 'facebook' || p === 'instagram' ? [PLATFORM_LABELS[p]] : []), ...routing.tags.map((t) => t.name)],
     lists: [
       META_LIST,

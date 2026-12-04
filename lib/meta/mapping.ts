@@ -40,6 +40,7 @@ export const CRM_FIELD_LABELS: Record<MetaCrmField, string> = {
   graduation_year: 'Graduation year',
   expected_year_of_entry: 'Year of entry',
   length_of_stay: 'Length of stay',
+  age: 'Age',
   ignore: 'Keep on the lead only',
 }
 
@@ -100,6 +101,7 @@ export function guessCrmField(key: string, label?: string | null): MetaCrmField 
   if (/e-?mail/.test(t)) return 'email'
   if (/phone|mobile|whats ?app|contact number/.test(t)) return 'phone'
   if (/date of birth|\bdob\b|birthday|birth date/.test(t)) return 'date_of_birth'
+  if (/\bage\b|how old/.test(t)) return 'age'
   if (/graduat/.test(t)) return 'graduation_year'
   if (/year of entry|entry year|start year|intake|when .*start|which year/.test(t)) return 'expected_year_of_entry'
   if (/length of stay|how long|duration|weeks/.test(t)) return 'length_of_stay'
@@ -206,7 +208,8 @@ export function fieldDataToContact(
   for (const datum of fieldData ?? []) {
     const target = fieldMap[datum.name] ?? guessCrmField(datum.name)
     const value = first(datum)
-    if (!value || target === 'ignore') continue
+    // Age is not a contact field; leadAgeRange() reads it for the deal criteria.
+    if (!value || target === 'ignore' || target === 'age') continue
     switch (target) {
       case 'full_name':
         fullName ??= value
@@ -260,4 +263,116 @@ export function answerRows(
 export function humaniseKey(key: string): string {
   const words = key.replace(/[_?]+/g, ' ').replace(/\s+/g, ' ').trim()
   return words ? words.charAt(0).toUpperCase() + words.slice(1) : key
+}
+
+// ---------------------------------------------------------------------------
+// Deal criteria (IFG, Dec 2026): a lead only gets a deal when it has a first
+// and last name, email, phone, state or location, and an age in its
+// programme's range. Otherwise it is still a contact, with no deal or emails.
+// ---------------------------------------------------------------------------
+
+export const QUALIFYING_AGES: Record<MetaProgramme, [number, number]> = {
+  summer: [14, 18],
+  gapyear: [17, 21],
+  university: [17, 21],
+}
+
+export const NOT_QUALIFIED_PREFIX = 'Not qualified for a deal: '
+
+/** Full years between a yyyy-mm-dd birth date and `at`. */
+export function ageOn(dob: string, at: Date): number {
+  const [y, m, d] = dob.split('-').map(Number)
+  let age = at.getUTCFullYear() - y
+  if (at.getUTCMonth() + 1 < m || (at.getUTCMonth() + 1 === m && at.getUTCDate() < d)) age--
+  return age
+}
+
+/**
+ * The age range a free-text answer allows: "18", "20 years old", "18-20",
+ * "24+", a date of birth, or a bare birth year ("2011 male"). Null when it
+ * holds no age.
+ */
+export function parseAgeAnswer(raw: string | null | undefined, at: Date): [number, number] | null {
+  const v = (raw ?? '').trim().toLowerCase()
+  if (!v) return null
+  const dob = parseMetaDate(v)
+  if (dob) {
+    const a = ageOn(dob, at)
+    return [a, a]
+  }
+  const nums = (v.match(/\d+/g) ?? []).map(Number)
+  const ages = nums.filter((n) => n < 100)
+  if (ages.length === 0) {
+    // A birth year alone: the age is right give or take one.
+    const year = nums.find((n) => n >= 1900 && n <= at.getUTCFullYear())
+    if (year == null) return null
+    const a = at.getUTCFullYear() - year
+    return [a - 1, a]
+  }
+  if (ages.length === 1 && /\d\s*\+/.test(v)) return [ages[0], 99]
+  if (ages.length >= 2 && /\d\s*(-|\u2013|to)\s*\d/.test(v)) {
+    return [Math.min(ages[0], ages[1]), Math.max(ages[0], ages[1])]
+  }
+  return [ages[0], ages[0]]
+}
+
+/** The lead's age range: an age question first, then the date of birth. */
+export function leadAgeRange(
+  fieldData: MetaFieldDatum[] | null | undefined,
+  fieldMap: Record<string, MetaCrmField>,
+  contact: Pick<ContactInput, 'date_of_birth'>,
+  at: Date,
+): [number, number] | null {
+  // Forms saved before Age existed have the age question as 'ignore', so
+  // fall back to the question's name when nothing is mapped to Age.
+  const mapped = Object.values(fieldMap).includes('age')
+  for (const datum of fieldData ?? []) {
+    const target = mapped ? fieldMap[datum.name] ?? guessCrmField(datum.name) : guessCrmField(datum.name)
+    if (target !== 'age') continue
+    const range = parseAgeAnswer(first(datum), at)
+    if (range) return range
+  }
+  if (contact.date_of_birth) {
+    const a = ageOn(contact.date_of_birth, at)
+    return [a, a]
+  }
+  return null
+}
+
+function ageText([lo, hi]: [number, number]): string {
+  if (hi >= 99) return `${lo}+`
+  return lo === hi ? String(lo) : `${lo}-${hi}`
+}
+
+/**
+ * What stops a lead from getting a deal in `programme`, in plain words.
+ * Empty means it qualifies. An age range only qualifies when all of it is
+ * inside the programme's range.
+ */
+export function qualificationProblems(
+  contact: Pick<ContactInput, 'first_name' | 'last_name' | 'email' | 'phone' | 'state' | 'country'>,
+  ageRange: [number, number] | null,
+  programme: MetaProgramme,
+): string[] {
+  const problems: string[] = []
+  if (!contact.first_name) problems.push('no first name')
+  if (!contact.last_name) problems.push('no last name')
+  if (!contact.email) problems.push('no email')
+  if (!contact.phone) problems.push('no phone')
+  if (!contact.state && !contact.country) problems.push('no state or location')
+  const [lo, hi] = QUALIFYING_AGES[programme]
+  const needs = `${PROGRAMME_LABELS[programme]} needs ${lo} to ${hi}`
+  if (!ageRange) problems.push(`no age (${needs})`)
+  else if (ageRange[0] < lo || ageRange[1] > hi) problems.push(`age ${ageText(ageRange)} (${needs})`)
+  return problems
+}
+
+/** A lead that became a contact but got no deal because it missed the criteria. */
+export function isNotQualified(lead: { status: string; deal_id: string | null; error: string | null }): boolean {
+  return lead.status === 'processed' && !lead.deal_id && !!lead.error?.startsWith(NOT_QUALIFIED_PREFIX)
+}
+
+/** The reasons part of a not-qualified lead's message. */
+export function notQualifiedReasons(error: string | null): string {
+  return (error ?? '').slice(NOT_QUALIFIED_PREFIX.length).replace(/\.$/, '')
 }

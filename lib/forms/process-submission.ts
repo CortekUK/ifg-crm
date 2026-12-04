@@ -69,6 +69,12 @@ export interface ProcessArgs {
    * false, so every existing caller behaves exactly as before.
    */
   quiet?: boolean
+  /**
+   * Create or update the contact, lists and tags, but no deal, enrolment or
+   * new-lead alert. For Meta leads that miss IFG's deal criteria. Defaults to
+   * false.
+   */
+  skipDeal?: boolean
   /** Optional pre-built service-role client (defaults to one built from env). */
   supabase?: SupabaseClient
 }
@@ -323,7 +329,7 @@ export async function processFormSubmission(args: ProcessArgs): Promise<ProcessR
       }
 
       // Deal creation (skip for list_assignment type)
-      if (automation.automation_type === 'list_assignment') continue
+      if (automation.automation_type === 'list_assignment' || args.skipDeal) continue
 
       if (automation.pipeline_id && automation.trigger_stage_id) {
         // maybeSingle + limit, not single(): with single(), a contact who
