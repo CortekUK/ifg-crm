@@ -376,3 +376,42 @@ export function isNotQualified(lead: { status: string; deal_id: string | null; e
 export function notQualifiedReasons(error: string | null): string {
   return (error ?? '').slice(NOT_QUALIFIED_PREFIX.length).replace(/\.$/, '')
 }
+
+/**
+ * Which answers broke the deal criteria, by question key, with a short tag
+ * for the lead view: "No last name", "Outside 17 to 21". Criteria with no
+ * answer at all (no phone question answered) have no key; see the reasons.
+ */
+export function answerIssues(
+  fieldData: MetaFieldDatum[] | null | undefined,
+  fieldMap: Record<string, MetaCrmField>,
+  programme: MetaProgramme,
+  at: Date,
+): Record<string, string> {
+  const issues: Record<string, string> = {}
+  const data = fieldData ?? []
+  const contact = fieldDataToContact(data, fieldMap)
+  const target = (key: string) => fieldMap[key] ?? guessCrmField(key)
+
+  for (const d of data) {
+    const t = target(d.name)
+    if (t !== 'full_name' && t !== 'first_name' && t !== 'last_name') continue
+    if (!contact.first_name) issues[d.name] = 'No first name'
+    else if (!contact.last_name && t !== 'first_name') issues[d.name] = 'No last name'
+  }
+
+  // The answer the age check read, picked the same way as leadAgeRange().
+  const ageMapped = Object.values(fieldMap).includes('age')
+  const ageAnswers = data.filter((d) => (ageMapped ? target(d.name) : guessCrmField(d.name)) === 'age')
+  const ageKey =
+    ageAnswers.find((d) => parseAgeAnswer(first(d), at))?.name ??
+    (contact.date_of_birth ? data.find((d) => target(d.name) === 'date_of_birth')?.name : undefined) ??
+    ageAnswers[0]?.name
+  if (ageKey) {
+    const [lo, hi] = QUALIFYING_AGES[programme]
+    const range = leadAgeRange(data, fieldMap, contact, at)
+    if (!range) issues[ageKey] = 'Not a clear age'
+    else if (range[0] < lo || range[1] > hi) issues[ageKey] = `Outside ${lo} to ${hi}`
+  }
+  return issues
+}

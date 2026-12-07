@@ -149,6 +149,20 @@ try {
   eq('other processed lead', m.isNotQualified({ status: 'processed', deal_id: null, error: null }), false)
   eq('reasons text', m.notQualifiedReasons(m.NOT_QUALIFIED_PREFIX + 'no phone, age 22 (University needs 17 to 21).'), 'no phone, age 22 (University needs 17 to 21)')
 
+  // Which answers to highlight on a not-qualified lead
+  const answers = (name, age) => [
+    { name: 'full_name', values: [name] },
+    { name: 'age_of_player_/_athlete', values: [age] },
+    { name: 'email', values: ['a@b.com'] },
+  ]
+  eq('issues one-word name and age', m.answerIssues(answers('Louis', '25'), {}, 'university', at),
+    { full_name: 'No last name', 'age_of_player_/_athlete': 'Outside 17 to 21' })
+  eq('issues none', m.answerIssues(answers('Ann Bee', '18'), {}, 'university', at), {})
+  eq('issues range', m.answerIssues(answers('Ann Bee', '21-23'), {}, 'university', at), { 'age_of_player_/_athlete': 'Outside 17 to 21' })
+  eq('issues unclear age', m.answerIssues(answers('Ann Bee', 'not sure'), {}, 'summer', at), { 'age_of_player_/_athlete': 'Not a clear age' })
+  eq('issues dob form', m.answerIssues([{ name: 'full_name', values: ['Ann Bee'] }, { name: 'date_of_birth', values: ['1990-06-04'] }], {}, 'gapyear', at),
+    { date_of_birth: 'Outside 17 to 21' })
+
   // Signature
   const body = '{"object":"page"}'
   const good = 'sha256=' + createHmac('sha256', 'shh').update(body).digest('hex')

@@ -6,19 +6,45 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
+import { cn } from '@/lib/utils'
 import { useToast } from '@/lib/hooks/use-toast'
 import { useMetaForms, useMetaLead, useMetaLeadAction } from '@/lib/hooks/useMeta'
-import { PROGRAMME_LABELS, QUALIFYING_AGES, answerRows, isNotQualified, notQualifiedReasons } from '@/lib/meta/mapping'
+import {
+  PROGRAMME_LABELS,
+  QUALIFYING_AGES,
+  answerIssues,
+  answerRows,
+  effectiveFieldMap,
+  isNotQualified,
+  notQualifiedReasons,
+} from '@/lib/meta/mapping'
 import type { MetaProgramme } from '@/lib/types/meta'
 import { LeadStatusBadge, PlatformBadge, ProgrammeBadge, PROGRAMME_ORDER, fmtDateTime } from './shared'
 import { AlertTriangle, ExternalLink, Loader2, RotateCw, User, Briefcase, FlaskConical, UserX } from 'lucide-react'
 
-function Row({ label, children }: { label: string; children: ReactNode }) {
+function Row({ label, issue, children }: { label: string; issue?: string; children: ReactNode }) {
   return (
-    <div className="flex items-start justify-between gap-4 border-b border-border/60 py-2 last:border-0">
+    <div
+      className={cn(
+        'flex items-start justify-between gap-4 border-b border-border/60 py-2 last:border-0',
+        // An answer that broke the deal criteria.
+        issue && '-mx-3 border-l-2 border-l-amber-500 bg-amber-50 px-3 dark:bg-amber-500/10',
+      )}
+    >
       <span className="shrink-0 pt-0.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</span>
-      <span className="break-words text-right text-sm text-foreground">{children ?? '—'}</span>
+      <span className="flex flex-col items-end gap-1 break-words text-right text-sm text-foreground">
+        <span>{children ?? '—'}</span>
+        {issue && <IssueTag>{issue}</IssueTag>}
+      </span>
     </div>
+  )
+}
+
+function IssueTag({ children }: { children: ReactNode }) {
+  return (
+    <span className="inline-flex items-center rounded-md bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-500/20 dark:text-amber-300">
+      {children}
+    </span>
   )
 }
 
@@ -59,6 +85,16 @@ export function MetaLeadDetailSheet({
 
   const preview = lead?.dry_run_preview
   const notQualified = !!lead && isNotQualified(lead)
+  // Mark the answers that broke the deal criteria (also on a dry-run preview).
+  const issues =
+    lead?.programme && (notQualified || (lead.status === 'dry_run' && preview?.not_qualified?.length))
+      ? answerIssues(
+          lead.field_data,
+          effectiveFieldMap(form?.questions ?? [], form?.field_map, (lead.field_data ?? []).map((d) => d.name)),
+          lead.programme,
+          new Date(lead.lead_created_at ?? lead.received_at),
+        )
+      : {}
 
   return (
     <Sheet open={!!leadId} onOpenChange={(o) => !o && onClose()}>
@@ -86,7 +122,11 @@ export function MetaLeadDetailSheet({
                   <div className="flex items-center gap-2 font-medium">
                     <UserX className="h-4 w-4" /> Not qualified for a deal
                   </div>
-                  <p>Missing: {notQualifiedReasons(lead.error)}.</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {notQualifiedReasons(lead.error).split(/, (?![^(]*\))/).map((r) => (
+                      <IssueTag key={r}>{r.charAt(0).toUpperCase() + r.slice(1)}</IssueTag>
+                    ))}
+                  </div>
                   <p className="text-xs opacity-80">
                     The contact is in the CRM, but no deal was created and no emails were sent.
                     {lead.programme &&
@@ -136,7 +176,7 @@ export function MetaLeadDetailSheet({
                   </p>
                 ) : (
                   answers.map((a) => (
-                    <Row key={a.key} label={a.label}>
+                    <Row key={a.key} label={a.label} issue={issues[a.key]}>
                       {a.value}
                     </Row>
                   ))
